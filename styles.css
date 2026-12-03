@@ -31,3 +31,21 @@ body[class*="theme-"] .btn.primary{background:linear-gradient(145deg,var(--theme
 
 /* Theme console is opened with the visible header button */
 .theme-open-button{min-height:40px;padding:9px 13px;margin-left:auto;margin-right:12px;white-space:nowrap}.topbar .menu-toggle{flex:0 0 48px}@media(max-width:520px){.theme-open-button{font-size:11px;min-height:38px;padding:8px 10px;margin-right:8px}}
+
+/* Responsive theme console: viewport-bound dialog with its own scroll area */
+#themeConsoleMount{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#050712c9;backdrop-filter:blur(7px);overflow:hidden}
+#themeConsoleMount .theme-console{width:min(900px,100%);max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);margin:0;padding:clamp(16px,3vw,28px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#77809b transparent}
+#themeConsoleMount .theme-console h2{font-size:clamp(21px,3vw,29px);margin:5px 0 8px}
+#themeConsoleMount .theme-console>p{font-size:clamp(12px,1.5vw,14px);line-height:1.65}
+#themeConsoleMount .theme-current{margin:12px 0;padding:clamp(12px,2vw,18px)}
+#themeConsoleMount .theme-current strong{font-size:clamp(18px,2.5vw,22px)}
+#themeConsoleMount .theme-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0}
+#themeConsoleMount .theme-choice{min-width:0;min-height:88px;padding:8px 5px;overflow-wrap:anywhere}
+#themeConsoleMount .theme-choice b{font-size:clamp(10px,1.2vw,13px)}
+#themeConsoleMount .theme-choice small{font-size:10px;text-align:center}
+#themeConsoleMount .notice{padding:12px 14px}
+#themeConsoleMount .notice p{margin:6px 0;font-size:12px}
+#themeConsoleMount .button-row{position:sticky;bottom:-1px;padding:10px 0 2px;background:linear-gradient(180deg,transparent,var(--theme-bg,#141a2e) 25%)}
+@media(max-width:760px){#themeConsoleMount .theme-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:480px){#themeConsoleMount{padding: max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}#themeConsoleMount .theme-console{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);padding:14px;border-radius:18px}#themeConsoleMount .theme-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#themeConsoleMount .theme-choice{min-height:76px}#themeConsoleMount .theme-current p{font-size:12px;line-height:1.6}}
+@media(max-height:560px){#themeConsoleMount .theme-console{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);padding:12px}#themeConsoleMount .theme-current{margin:8px 0;padding:10px}#themeConsoleMount .theme-grid{gap:6px;margin:8px 0}#themeConsoleMount .theme-choice{min-height:66px}}

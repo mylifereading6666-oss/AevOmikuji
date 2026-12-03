@@ -49,3 +49,13 @@ body[class*="theme-"] .btn.primary{background:linear-gradient(145deg,var(--theme
 @media(max-width:760px){#themeConsoleMount .theme-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:480px){#themeConsoleMount{padding: max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}#themeConsoleMount .theme-console{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);padding:14px;border-radius:18px}#themeConsoleMount .theme-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#themeConsoleMount .theme-choice{min-height:76px}#themeConsoleMount .theme-current p{font-size:12px;line-height:1.6}}
 @media(max-height:560px){#themeConsoleMount .theme-console{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);padding:12px}#themeConsoleMount .theme-current{margin:8px 0;padding:10px}#themeConsoleMount .theme-grid{gap:6px;margin:8px 0}#themeConsoleMount .theme-choice{min-height:66px}}
+
+
+/* v1.5: prevent mobile modal grid min-content overflow */
+#themeConsoleMount{grid-template-columns:minmax(0,1fr);}
+#themeConsoleMount .theme-console{width:100%;max-width:900px;min-width:0;justify-self:center;}
+#themeConsoleMount .theme-console *{min-width:0;}
+#themeConsoleMount .theme-console p,#themeConsoleMount .theme-console small,#themeConsoleMount .theme-console b{overflow-wrap:anywhere;word-break:normal;}
+#themeConsoleMount .theme-grid{width:100%;min-width:0;grid-template-columns:repeat(5,minmax(0,1fr));}
+@media(max-width:760px){#themeConsoleMount .theme-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:480px){#themeConsoleMount .theme-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}

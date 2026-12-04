@@ -1,0 +1,4 @@
+project_id = "urlkupivhliwzdgdkygr"
+
+[functions.health-check]
+verify_jwt = false

@@ -232,6 +232,52 @@ Deno.serve(async (req: Request) => {
       return response({ ok: true, admin: { username: rows[0].username } }, 200, origin);
     }
 
+
+    if (action.startsWith("admin-") && !["admin-status", "admin-bootstrap", "admin-login", "admin-session"].includes(action)) {
+      const bearer = req.headers.get("authorization") || "";
+      const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
+      const adminUsername = await verifyToken(token, "admin");
+      if (!adminUsername) return response({ error: "session_expired" }, 401, origin);
+      const admins = await db("aev_omikuji_admins?select=username,is_enabled&username=eq." + encodeURIComponent(adminUsername) + "&limit=1");
+      if (!admins?.[0]?.is_enabled) return response({ error: "session_expired" }, 401, origin);
+
+      if (action === "admin-overview") {
+        const [events, quests, support] = await Promise.all([
+          db("aev_omikuji_events?select=id&is_enabled=eq.true"),
+          db("aev_omikuji_quests?select=id&is_enabled=eq.true"),
+          db("aev_omikuji_support_requests?select=id&status=eq.pending"),
+        ]);
+        return response({ ok: true, counts: { active_events: events?.length || 0, active_quests: quests?.length || 0, pending_support: support?.length || 0 } }, 200, origin);
+      }
+
+      if (action === "admin-support-list") {
+        const rows = await db("aev_omikuji_support_requests?select=id,sender_anonymous_id,reported_anonymous_id,message,status,admin_reply,id_checked_by_admin,id_match_confirmed,created_at,replied_at&order=created_at.desc&limit=100");
+        return response({ ok: true, requests: rows || [] }, 200, origin);
+      }
+
+      if (action === "admin-support-reply") {
+        const requestId = String(body.request_id || "");
+        const message = String(body.message || "").trim();
+        const status = String(body.status || "need_more_info");
+        if (!/^[0-9a-f-]{36}$/i.test(requestId) || !message || message.length > 3000 || !["need_more_info", "resolved", "id_mismatch"].includes(status)) {
+          return response({ error: "invalid_support_reply" }, 400, origin);
+        }
+        const existing = await db("aev_omikuji_support_requests?select=id&id=eq." + encodeURIComponent(requestId) + "&limit=1");
+        if (!existing?.length) return response({ error: "support_request_not_found" }, 404, origin);
+        await db("aev_omikuji_support_messages", {
+          method: "POST",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ request_id: requestId, sender_type: "admin", message }),
+        });
+        await db("aev_omikuji_support_requests?id=eq." + encodeURIComponent(requestId), {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ admin_reply: message, status, replied_at: new Date().toISOString() }),
+        });
+        return response({ ok: true }, 200, origin);
+      }
+    }
+
     return response({ error: "unknown_action" }, 400, origin);
   } catch (_error) {
     return response({ error: "server_error" }, 500, origin);

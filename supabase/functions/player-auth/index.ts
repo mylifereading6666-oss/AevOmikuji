@@ -54,10 +54,11 @@ function fromHex(value: string) {
   for (let i = 0; i < out.length; i++) out[i] = parseInt(value.slice(i * 2, i * 2 + 2), 16);
   return out;
 }
-async function signToken(playerId: string) {
+async function signToken(playerId: string, role = "player") {
   const header = base64url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
   const payload = base64url(encoder.encode(JSON.stringify({
     sub: playerId,
+    role,
     exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30,
     iss: "AevOmikuji",
   })));
@@ -66,7 +67,7 @@ async function signToken(playerId: string) {
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(body)));
   return body + "." + base64url(signature);
 }
-async function verifyToken(token: string) {
+async function verifyToken(token: string, expectedRole = "player") {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const body = parts[0] + "." + parts[1];
@@ -75,6 +76,7 @@ async function verifyToken(token: string) {
   if (!valid) return null;
   const payload = JSON.parse(new TextDecoder().decode(fromBase64url(parts[1])));
   if (payload.iss !== "AevOmikuji" || !payload.sub || payload.exp < Math.floor(Date.now() / 1000)) return null;
+  if ((payload.role || "player") !== expectedRole) return null;
   return payload.sub as string;
 }
 async function db(path: string, init: RequestInit = {}) {
@@ -163,6 +165,71 @@ Deno.serve(async (req: Request) => {
       const rows = await db("aev_omikuji_players?select=id,created_at&id=eq." + encodeURIComponent(playerId) + "&limit=1");
       if (!rows?.length) return response({ error: "session_expired" }, 401, origin);
       return response({ ok: true, player: { id: rows[0].id, created_at: rows[0].created_at } }, 200, origin);
+    }
+
+
+    if (action === "admin-status") {
+      const rows = await db("aev_omikuji_admins?select=username&limit=1");
+      return response({ ok: true, configured: Boolean(rows?.length) }, 200, origin);
+    }
+
+    if (action === "admin-bootstrap") {
+      const setupKey = Deno.env.get("ADMIN_SETUP_KEY") || "";
+      if (!setupKey || typeof body.setup_key !== "string" || body.setup_key !== setupKey) {
+        return response({ error: "setup_key_invalid" }, 403, origin);
+      }
+      const existing = await db("aev_omikuji_admins?select=username&limit=1");
+      if (existing?.length) return response({ error: "admin_already_configured" }, 409, origin);
+      const username = String(body.username || "").trim();
+      const password = String(body.password || "");
+      if (!/^[A-Za-z0-9_-]{4,32}$/.test(username) || password.length < 16 || password.length > 128) {
+        return response({ error: "invalid_admin_credentials" }, 400, origin);
+      }
+      const salt = hex(randomBytes(16));
+      const hash = await passwordHash(password, salt);
+      await db("aev_omikuji_admins", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({
+          username,
+          password_hash: "pbkdf2$" + ITERATIONS + "$" + salt + "$" + hash,
+          is_enabled: true,
+        }),
+      });
+      return response({ ok: true }, 201, origin);
+    }
+
+    if (action === "admin-login") {
+      const username = String(body.username || "").trim();
+      const password = String(body.password || "");
+      if (!/^[A-Za-z0-9_-]{4,32}$/.test(username) || password.length < 1 || password.length > 128) {
+        return response({ error: "invalid_admin_credentials" }, 400, origin);
+      }
+      const rows = await db("aev_omikuji_admins?select=username,password_hash,is_enabled&username=eq." + encodeURIComponent(username) + "&limit=1");
+      const row = rows?.[0];
+      if (!row?.is_enabled || !row?.password_hash) return response({ error: "invalid_admin_credentials" }, 401, origin);
+      const [scheme, rounds, salt, storedHash] = String(row.password_hash).split("$");
+      if (scheme !== "pbkdf2" || Number(rounds) !== ITERATIONS || !salt || !storedHash) {
+        return response({ error: "admin_account_format_error" }, 500, origin);
+      }
+      const candidate = await passwordHash(password, salt);
+      if (candidate !== storedHash) return response({ error: "invalid_admin_credentials" }, 401, origin);
+      await db("aev_omikuji_admins?username=eq." + encodeURIComponent(username), {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ last_login_at: new Date().toISOString() }),
+      });
+      return response({ ok: true, session_token: await signToken(username, "admin") }, 200, origin);
+    }
+
+    if (action === "admin-session") {
+      const bearer = req.headers.get("authorization") || "";
+      const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : String(body.session_token || "");
+      const username = await verifyToken(token, "admin");
+      if (!username) return response({ error: "session_expired" }, 401, origin);
+      const rows = await db("aev_omikuji_admins?select=username,is_enabled&username=eq." + encodeURIComponent(username) + "&limit=1");
+      if (!rows?.[0]?.is_enabled) return response({ error: "session_expired" }, 401, origin);
+      return response({ ok: true, admin: { username: rows[0].username } }, 200, origin);
     }
 
     return response({ error: "unknown_action" }, 400, origin);

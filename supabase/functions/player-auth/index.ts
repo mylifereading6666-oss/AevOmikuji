@@ -268,6 +268,65 @@ Deno.serve(async (req: Request) => {
       return response({ ok: true, themes: { unlocked: merged, active } }, 200, origin);
     }
 
+
+    if (action === "quest-list") {
+      const now = new Date().toISOString();
+      const quests = await db("aev_omikuji_quests?select=id,title,description,completion_mode,has_period,starts_at,ends_at,is_enabled,created_at&is_enabled=eq.true&order=created_at.desc&limit=100");
+      const ids = (quests || []).map((q: Record<string, unknown>) => String(q.id)).filter((id: string) => /^[0-9a-f-]{36}$/i.test(id));
+      if (!ids.length) return response({ ok: true, quests: [] }, 200, origin);
+      const filter = "in.(" + ids.join(",") + ")";
+      const [conditions, rewards] = await Promise.all([
+        db("aev_omikuji_quest_conditions?select=id,quest_id,condition_type,target_draw,target_result,required_count,sort_order&quest_id=" + encodeURIComponent(filter) + "&order=sort_order.asc"),
+        db("aev_omikuji_quest_rewards?select=id,quest_id,reward_type,reward_code,reward_name,quantity,reward_settings&quest_id=" + encodeURIComponent(filter)),
+      ]);
+      return response({ ok: true, quests: (quests || []).map((q: Record<string, unknown>) => ({
+        ...q,
+        conditions: (conditions || []).filter((c: Record<string, unknown>) => c.quest_id === q.id),
+        rewards: (rewards || []).filter((r: Record<string, unknown>) => r.quest_id === q.id),
+      })) }, 200, origin);
+    }
+
+    if (action === "support-create") {
+      const senderId = String(body.sender_anonymous_id || "").trim().toUpperCase();
+      const reportedId = String(body.reported_anonymous_id || "").trim().toUpperCase();
+      const message = String(body.message || "").trim();
+      if (!/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(senderId) ||
+          (reportedId && !/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(reportedId)) ||
+          message.length < 5 || message.length > 3000) {
+        return response({ error: "invalid_support_request" }, 400, origin);
+      }
+      const created = await db("aev_omikuji_support_requests?select=id,sender_anonymous_id,reported_anonymous_id,message,status,created_at", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          sender_anonymous_id: senderId,
+          reported_anonymous_id: reportedId || null,
+          message,
+          status: "pending",
+        }),
+      });
+      const request = created?.[0];
+      if (!request?.id) throw new Error("support_request_creation_failed");
+      await db("aev_omikuji_support_messages", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ request_id: request.id, sender_type: "user", message }),
+      });
+      return response({ ok: true, request }, 201, origin);
+    }
+
+    if (action === "support-thread") {
+      const requestId = String(body.request_id || "");
+      const senderId = String(body.sender_anonymous_id || "").trim().toUpperCase();
+      if (!/^[0-9a-f-]{36}$/i.test(requestId) || !/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(senderId)) {
+        return response({ error: "invalid_support_lookup" }, 400, origin);
+      }
+      const rows = await db("aev_omikuji_support_requests?select=id,sender_anonymous_id,reported_anonymous_id,message,status,created_at,replied_at&id=eq." + encodeURIComponent(requestId) + "&sender_anonymous_id=eq." + encodeURIComponent(senderId) + "&limit=1");
+      if (!rows?.length) return response({ error: "support_request_not_found" }, 404, origin);
+      const messages = await db("aev_omikuji_support_messages?select=sender_type,message,created_at&request_id=eq." + encodeURIComponent(requestId) + "&order=created_at.asc&limit=100");
+      return response({ ok: true, request: rows[0], messages: messages || [] }, 200, origin);
+    }
+
     if (action === "admin-status") {
       const rows = await db("aev_omikuji_admins?select=username&limit=1");
       return response({ ok: true, configured: Boolean(rows?.length) }, 200, origin);

@@ -311,6 +311,7 @@ function drawPage(t){
     };
     const completedBefore=new Set((beforeData.quests||[]).filter(isQuestDone).map(q=>q.id));
     await authRequest({action:'quest-record-draw',draw_type:t,result_code:r.result,request_key:r.id},session);
+    try{await syncThemeState(session,themeActivePlayerId)}catch(themeSyncError){console.warn('Quest reward theme sync failed:',themeSyncError)}
     const afterData=await authRequest({action:'quest-list'},session);
     const newlyCompleted=(afterData.quests||[]).filter(q=>isQuestDone(q)&&!completedBefore.has(q.id));
     if(newlyCompleted.length){

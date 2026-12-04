@@ -643,6 +643,7 @@ Deno.serve(async (req: Request) => {
     console.error("[player-auth] request failed", action, _error);
     const detail = String(_error instanceof Error ? _error.message : _error).slice(0, 240);
     if (action === "draw-quota") return response({ error: "draw_quota_failed", detail }, 500, origin);
+    if (action === "admin-quest-delete") return response({ error: "admin_quest_delete_failed", detail }, 500, origin);
     if (action === "admin-theme-load" || action === "admin-theme-save") {
       return response({ error: "admin_theme_sync_failed", detail }, 500, origin);
     }

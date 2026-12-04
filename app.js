@@ -107,9 +107,7 @@ function adminQuestsPage(){
  app.innerHTML='<div class="page-head"><div class="eyebrow">ADMINISTRATOR / QUESTS</div><h1 class="page-title">クエスト確認</h1><p>管理者用の閲覧ページです。挑戦・進捗更新・報酬受け取りの操作はありません。</p></div><div id="adminQuestsStatus" class="notice" role="status" aria-live="polite">管理者権限を確認しています…</div><section id="adminQuestsList" class="stack"></section><div class="button-row"><a class="btn subtle" href="#admin">管理者ダッシュボードへ戻る</a><a class="btn primary" href="#admin-quest-create">クエストを作成</a></div>';
  const status=$('#adminQuestsStatus'),list=$('#adminQuestsList');
  if(!token){status.textContent='管理者ログインが必要です。';list.innerHTML='<a class="btn primary" href="#admin">管理者ログインへ</a>';return}
- adminRequest({action:'admin-session'},token).then(()=>fetch(AUTH_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'quest-list'})})).then(async res=>{
-  let data={};try{data=await res.json()}catch(e){}
-  if(!res.ok)throw new Error(data.error||'quest_list_failed');
+ adminRequest({action:'admin-session'},token).then(()=>adminRequest({action:'admin-quest-list'},token)).then(data=>{
   const quests=Array.isArray(data.quests)?data.quests:[];
   if(!quests.length){list.innerHTML='<div class="card empty">現在、有効なクエストはありません。</div>';status.textContent='読み込み完了：0件';return}
   const now=Date.now();

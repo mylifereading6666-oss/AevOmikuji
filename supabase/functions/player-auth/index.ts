@@ -340,6 +340,36 @@ Deno.serve(async (req: Request) => {
       return response({ ok: true, request: rows[0], messages: messages || [] }, 200, origin);
     }
 
+    if (action === "support-additional-info") {
+      const requestId = String(body.request_id || "");
+      const senderId = String(body.sender_anonymous_id || "").trim().toUpperCase();
+      const message = String(body.message || "").trim();
+      const reportedId = String(body.reported_anonymous_id || "").trim().toUpperCase();
+      if (!/^[0-9a-f-]{36}$/i.test(requestId) ||
+          !/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(senderId) ||
+          (reportedId && !/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(reportedId)) ||
+          message.length < 5 || message.length > 3000) {
+        return response({ error: "invalid_support_additional_info" }, 400, origin);
+      }
+      const rows = await db("aev_omikuji_support_requests?select=id,status&id=eq." + encodeURIComponent(requestId) +
+        "&sender_anonymous_id=eq." + encodeURIComponent(senderId) + "&limit=1");
+      if (!rows?.length) return response({ error: "support_request_not_found" }, 404, origin);
+      if (rows[0].status !== "need_more_info") return response({ error: "additional_info_not_requested" }, 409, origin);
+      await db("aev_omikuji_support_messages", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ request_id: requestId, sender_type: "user", message }),
+      });
+      const patch: Record<string, unknown> = { status: "pending" };
+      if (reportedId) patch.reported_anonymous_id = reportedId;
+      await db("aev_omikuji_support_requests?id=eq." + encodeURIComponent(requestId), {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify(patch),
+      });
+      return response({ ok: true }, 200, origin);
+    }
+
     if (action === "admin-status") {
       const rows = await db("aev_omikuji_admins?select=username&limit=1");
       return response({ ok: true, configured: Boolean(rows?.length) }, 200, origin);

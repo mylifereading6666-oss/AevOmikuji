@@ -613,9 +613,12 @@ Deno.serve(async (req: Request) => {
       if (action === "admin-rescue-issue") {
         const requestId = String(body.request_id || "");
         if (!/^[0-9a-f-]{36}$/i.test(requestId) || body.confirm_id_match !== true) return response({ error: "rescue_id_confirmation_required" }, 400, origin);
-        const requests = await db("aev_omikuji_support_requests?select=id,reported_anonymous_id&id=eq." + encodeURIComponent(requestId) + "&limit=1");
-        const ticket = requests?.[0], targetId = String(body.reported_anonymous_id || ticket?.reported_anonymous_id || "").trim().toUpperCase();
-        if (!ticket || !/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(targetId)) return response({ error: "rescue_target_id_missing" }, 400, origin);
+        const requests = await db("aev_omikuji_support_requests?select=id,reported_anonymous_id,status&id=eq." + encodeURIComponent(requestId) + "&limit=1");
+        const ticket = requests?.[0];
+        if (!ticket) return response({ error: "support_request_not_found" }, 404, origin);
+        if (ticket.status === "resolved") return response({ error: "support_request_resolved" }, 409, origin);
+        const targetId = String(body.reported_anonymous_id || ticket.reported_anonymous_id || "").trim().toUpperCase();
+        if (!/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(targetId)) return response({ error: "rescue_target_id_missing" }, 400, origin);
         const players = await db("aev_omikuji_players?select=id&player_token_hash=eq." + await sha256(targetId) + "&limit=1");
         const playerId = players?.[0]?.id;
         if (!playerId) return response({ error: "rescue_target_account_not_found" }, 404, origin);
@@ -623,9 +626,12 @@ Deno.serve(async (req: Request) => {
         await db("aev_omikuji_rescue_tokens", { method:"POST", headers:{Prefer:"return=minimal"}, body:JSON.stringify({token_hash:await sha256(code),player_id:playerId,request_id:requestId,expires_at:expiresAt,created_by:username}) });
         const rescueUrl = ALLOWED_ORIGIN + "/AevOmikuji/#rescue/" + code;
         const message = "【アカウント救済ページ】\n本人確認後のパスワード再設定用リンクです。\n" + rescueUrl + "\n有効期限：発行から24時間・1回限り。使用済みまたは期限切れの場合は再発行を依頼してください。";
-        await db("aev_omikuji_support_messages", { method:"POST", headers:{Prefer:"return=minimal"}, body:JSON.stringify({request_id:requestId,sender_type:"admin",message}) });
+        const inserted = await db("aev_omikuji_support_messages", { method:"POST", headers:{Prefer:"return=representation"}, body:JSON.stringify({request_id:requestId,sender_type:"admin",message}) });
+        if (!Array.isArray(inserted) || inserted.length !== 1) throw new Error("rescue_message_insert_not_confirmed");
         await db("aev_omikuji_support_requests?id=eq."+encodeURIComponent(requestId), { method:"PATCH", headers:{Prefer:"return=minimal"}, body:JSON.stringify({admin_reply:message,status:"need_more_info",replied_at:new Date().toISOString()}) });
-        return response({ok:true,expires_at:expiresAt},201,origin);
+        const verified = await db("aev_omikuji_support_messages?select=message&request_id=eq."+encodeURIComponent(requestId)+"&message=eq."+encodeURIComponent(message)+"&limit=1");
+        if (!verified?.length) throw new Error("rescue_message_delivery_verification_failed");
+        return response({ok:true,expires_at:expiresAt,rescue_url:rescueUrl,message_sent:true},201,origin);
       }
 
       if (action === "admin-support-list") {

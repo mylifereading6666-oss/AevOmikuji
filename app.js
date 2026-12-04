@@ -83,7 +83,7 @@ function adminResolvedSupportPage(){
  if(!token){status.textContent='管理者ログインが必要です。';list.innerHTML='<a class="btn primary" href="#admin">管理者ログインへ</a>';return}
  adminRequest({action:'admin-session'},token).then(()=>adminRequest({action:'admin-support-list'},token)).then(x=>{
   const rows=(x.requests||[]).filter(q=>q.status==='resolved');
-  list.innerHTML=rows.length?rows.map(q=>'<article class="card"><p class="eyebrow">解決済み · '+esc(q.created_at||'')+'</p><p><b>受付ID：</b>'+esc(q.id)+'</p><p><b>送信者ID：</b>'+esc(q.sender_anonymous_id||'未記載')+'</p><p><b>申告ID：</b>'+esc(q.reported_anonymous_id||'未記載')+'</p><p><b>問い合わせ内容</b></p><p>'+esc(q.message||'').replace(/\\n/g,'<br>')+'</p>'+(q.admin_reply?'<p><b>最終返信：</b></p><p>'+esc(q.admin_reply).replace(/\\n/g,'<br>')+'</p>':'')+'<p class="small muted">閲覧専用です。操作は無効です。</p></article>').join(''):'<p class="card muted">解決済みの問い合わせはありません。</p>';
+  list.innerHTML=rows.length?rows.map(q=>'<article class="card"><p class="eyebrow">解決済み · '+esc(q.created_at||'')+'</p><p><b>受付ID：</b>'+esc(q.id)+'</p><p><b>送信者ID：</b>'+esc(q.sender_anonymous_id||'未記載')+'</p><p><b>申告ID：</b>'+esc(q.reported_anonymous_id||'未記載')+'</p><p><b>問い合わせ内容</b></p><p>'+esc(q.message||'').replace(/\n/g,'<br>')+'</p>'+(q.admin_reply?'<p><b>最終返信：</b></p><p>'+esc(q.admin_reply).replace(/\n/g,'<br>')+'</p>':'')+'<p class="small muted">閲覧専用です。操作は無効です。</p></article>').join(''):'<p class="card muted">解決済みの問い合わせはありません。</p>';
   status.textContent='読み込み完了：'+rows.length+'件の解決済み問い合わせがあります。';
  }).catch(e=>{status.textContent='読み込みに失敗しました：'+e.message;list.innerHTML='<a class="btn subtle" href="#admin">管理者画面へ戻る</a>'});
 }

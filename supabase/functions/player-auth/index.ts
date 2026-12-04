@@ -1,0 +1,172 @@
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SESSION_KEY = SERVICE_KEY;
+const ALLOWED_ORIGIN = "https://mylifereading6666-oss.github.io";
+const ITERATIONS = 310_000;
+const encoder = new TextEncoder();
+
+function response(data: unknown, status = 200, origin = ALLOWED_ORIGIN) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "access-control-allow-origin": origin,
+      "access-control-allow-headers": "authorization, content-type",
+      "access-control-allow-methods": "POST, OPTIONS",
+      "vary": "Origin",
+    },
+  });
+}
+
+function randomBytes(length: number) {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return bytes;
+}
+function hex(bytes: Uint8Array) {
+  return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function base64url(bytes: Uint8Array) {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+function fromBase64url(value: string) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}
+async function sha256(value: string) {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
+}
+async function passwordHash(password: string, saltHex: string) {
+  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: fromHex(saltHex), iterations: ITERATIONS },
+    key,
+    256,
+  );
+  return hex(new Uint8Array(bits));
+}
+function fromHex(value: string) {
+  const out = new Uint8Array(value.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(value.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+async function signToken(playerId: string) {
+  const header = base64url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
+  const payload = base64url(encoder.encode(JSON.stringify({
+    sub: playerId,
+    exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30,
+    iss: "AevOmikuji",
+  })));
+  const body = header + "." + payload;
+  const key = await crypto.subtle.importKey("raw", encoder.encode(SESSION_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(body)));
+  return body + "." + base64url(signature);
+}
+async function verifyToken(token: string) {
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  const body = parts[0] + "." + parts[1];
+  const key = await crypto.subtle.importKey("raw", encoder.encode(SESSION_KEY), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  const valid = await crypto.subtle.verify("HMAC", key, fromBase64url(parts[2]), encoder.encode(body));
+  if (!valid) return null;
+  const payload = JSON.parse(new TextDecoder().decode(fromBase64url(parts[1])));
+  if (payload.iss !== "AevOmikuji" || !payload.sub || payload.exp < Math.floor(Date.now() / 1000)) return null;
+  return payload.sub as string;
+}
+async function db(path: string, init: RequestInit = {}) {
+  const res = await fetch(SUPABASE_URL + "/rest/v1/" + path, {
+    ...init,
+    headers: {
+      apikey: SERVICE_KEY,
+      authorization: "Bearer " + SERVICE_KEY,
+      "content-type": "application/json",
+      ...(init.headers || {}),
+    },
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error("database_error_" + res.status + ":" + text.slice(0, 300));
+  return text ? JSON.parse(text) : null;
+}
+function makeCredentials() {
+  const id = "AEV-" + hex(randomBytes(12)).toUpperCase().match(/.{1,4}/g)!.join("-");
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+  const bytes = randomBytes(24);
+  let password = "";
+  for (const b of bytes) password += alphabet[b % alphabet.length];
+  return { id, password };
+}
+
+Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin") || "";
+  if (req.method === "OPTIONS") {
+    if (origin !== ALLOWED_ORIGIN) return new Response(null, { status: 403 });
+    return response({}, 200, origin);
+  }
+  if (origin !== ALLOWED_ORIGIN) return response({ error: "origin_not_allowed" }, 403, ALLOWED_ORIGIN);
+  if (req.method !== "POST") return response({ error: "method_not_allowed" }, 405);
+
+  try {
+    const body = await req.json();
+    const action = String(body.action || "");
+
+    if (action === "register") {
+      const credentials = makeCredentials();
+      const idHash = await sha256(credentials.id);
+      const salt = hex(randomBytes(16));
+      const hash = await passwordHash(credentials.password, salt);
+      const inserted = await db("aev_omikuji_players?select=id", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({
+          player_token_hash: idHash,
+          password_hash: "pbkdf2$" + ITERATIONS + "$" + salt + "$" + hash,
+        }),
+      });
+      const playerId = inserted?.[0]?.id;
+      if (!playerId) throw new Error("player_creation_failed");
+      return response({
+        ok: true,
+        anonymous_id: credentials.id,
+        password: credentials.password,
+        session_token: await signToken(playerId),
+      }, 201, origin);
+    }
+
+    if (action === "login") {
+      const id = String(body.anonymous_id || "").trim().toUpperCase();
+      const password = String(body.password || "");
+      if (!/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(id) || password.length < 8 || password.length > 128) {
+        return response({ error: "invalid_credentials" }, 400, origin);
+      }
+      const idHash = await sha256(id);
+      const rows = await db("aev_omikuji_players?select=id,password_hash&player_token_hash=eq." + idHash + "&limit=1");
+      const row = rows?.[0];
+      if (!row?.password_hash) return response({ error: "invalid_credentials" }, 401, origin);
+      const [scheme, rounds, salt, storedHash] = String(row.password_hash).split("$");
+      if (scheme !== "pbkdf2" || Number(rounds) !== ITERATIONS || !salt || !storedHash) {
+        return response({ error: "account_format_error" }, 500, origin);
+      }
+      const candidate = await passwordHash(password, salt);
+      if (candidate !== storedHash) return response({ error: "invalid_credentials" }, 401, origin);
+      return response({ ok: true, session_token: await signToken(row.id) }, 200, origin);
+    }
+
+    if (action === "session") {
+      const bearer = req.headers.get("authorization") || "";
+      const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : String(body.session_token || "");
+      const playerId = await verifyToken(token);
+      if (!playerId) return response({ error: "session_expired" }, 401, origin);
+      const rows = await db("aev_omikuji_players?select=id,created_at&id=eq." + encodeURIComponent(playerId) + "&limit=1");
+      if (!rows?.length) return response({ error: "session_expired" }, 401, origin);
+      return response({ ok: true, player: { id: rows[0].id, created_at: rows[0].created_at } }, 200, origin);
+    }
+
+    return response({ error: "unknown_action" }, 400, origin);
+  } catch (_error) {
+    return response({ error: "server_error" }, 500, origin);
+  }
+});

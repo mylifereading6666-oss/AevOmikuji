@@ -457,7 +457,8 @@ Deno.serve(async (req: Request) => {
       const admins = await db("aev_omikuji_admins?select=username,is_enabled&username=eq." + encodeURIComponent(adminUsername) + "&limit=1");
       if (!admins?.[0]?.is_enabled) return response({ error: "session_expired" }, 401, origin);
 
-      if (action === "admin-theme-load" || action === "admin-theme-save") {
+      if (action === "draw-quota") return response({ error: "draw_quota_failed", detail }, 500, origin);
+    if (action === "admin-theme-load" || action === "admin-theme-save") {
         const allowedThemes = new Set([
           "default",
           "spring-sunny", "spring-cloudy", "spring-rainy", "spring-snowy", "spring-thunder",

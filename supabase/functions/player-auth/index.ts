@@ -283,20 +283,51 @@ Deno.serve(async (req: Request) => {
 
 
     if (action === "quest-list") {
-      const now = new Date().toISOString();
+      const bearer = req.headers.get("authorization") || "";
+      const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
+      const playerId = await verifyToken(token, "player");
+      if (!playerId) return response({ error: "session_expired" }, 401, origin);
       const quests = await db("aev_omikuji_quests?select=id,title,description,completion_mode,has_period,starts_at,ends_at,is_enabled,created_at&is_enabled=eq.true&order=created_at.desc&limit=100");
       const ids = (quests || []).map((q: Record<string, unknown>) => String(q.id)).filter((id: string) => /^[0-9a-f-]{36}$/i.test(id));
       if (!ids.length) return response({ ok: true, quests: [] }, 200, origin);
       const filter = "in.(" + ids.join(",") + ")";
-      const [conditions, rewards] = await Promise.all([
+      const [conditions, rewards, progress, grantedRewards] = await Promise.all([
         db("aev_omikuji_quest_conditions?select=id,quest_id,condition_type,target_draw,target_result,required_count,sort_order&quest_id=" + encodeURIComponent(filter) + "&order=sort_order.asc"),
         db("aev_omikuji_quest_rewards?select=id,quest_id,reward_type,reward_code,reward_name,quantity,reward_settings&quest_id=" + encodeURIComponent(filter)),
+        db("aev_omikuji_quest_progress?select=quest_id,condition_id,progress_count,is_completed,completed_at&player_id=eq." + encodeURIComponent(playerId) + "&quest_id=" + encodeURIComponent(filter)),
+        db("aev_omikuji_player_rewards?select=quest_id,reward_type,reward_code,reward_name,quantity,used_quantity,granted_at&player_id=eq." + encodeURIComponent(playerId) + "&quest_id=" + encodeURIComponent(filter)),
       ]);
       return response({ ok: true, quests: (quests || []).map((q: Record<string, unknown>) => ({
         ...q,
         conditions: (conditions || []).filter((c: Record<string, unknown>) => c.quest_id === q.id),
         rewards: (rewards || []).filter((r: Record<string, unknown>) => r.quest_id === q.id),
+        progress: (progress || []).filter((p: Record<string, unknown>) => p.quest_id === q.id),
+        granted_rewards: (grantedRewards || []).filter((r: Record<string, unknown>) => r.quest_id === q.id),
       })) }, 200, origin);
+    }
+
+    if (action === "quest-record-draw") {
+      const bearer = req.headers.get("authorization") || "";
+      const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
+      const playerId = await verifyToken(token, "player");
+      if (!playerId) return response({ error: "session_expired" }, 401, origin);
+      const drawType = String(body.draw_type || "");
+      const resultCode = String(body.result_code || "");
+      const requestKey = String(body.request_key || "");
+      if (!["fortune", "lucky"].includes(drawType) || !resultCode || resultCode.length > 100 ||
+          !/^[A-Za-z0-9._:-]{1,100}$/.test(requestKey)) {
+        return response({ error: "invalid_quest_draw" }, 400, origin);
+      }
+      await db("rpc/aev_omikuji_record_quest_draw", {
+        method: "POST",
+        body: JSON.stringify({
+          p_player_id: playerId,
+          p_draw_type: drawType,
+          p_result_code: resultCode,
+          p_request_key: requestKey,
+        }),
+      });
+      return response({ ok: true }, 200, origin);
     }
 
     if (action === "rescue-validate" || action === "rescue-redeem") {

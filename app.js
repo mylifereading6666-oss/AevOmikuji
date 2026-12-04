@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
-const APP_VERSION='3.29',UPDATE_KIND='小型アップデート',UPDATE_NOTE='クエスト・アカウント機能の改善';
+const APP_VERSION='3.30',UPDATE_KIND='機能追加',UPDATE_NOTE='確率アップイベントの作成・管理に対応';
 document.addEventListener('DOMContentLoaded',()=>{const v=$('#appVersion');if(v)v.textContent='v'+APP_VERSION+'｜'+UPDATE_KIND;const f=$('#footerVersion');if(f)f.textContent='AevOmikuji v'+APP_VERSION+'｜'+UPDATE_KIND;});
 const fortunes=[['大吉','最高の追い風が吹く日。思い切った一歩が、うれしい発見につながりそう。','🌸'],['中吉','焦らず進めば良い流れに。小さな積み重ねが幸運を呼び込みます。','🌿'],['小吉','身近なところにラッキーが。いつもより周りをよく見てみて。','🦊'],['吉','いつものペースが吉。丁寧な行動が安心につながります。','🎐'],['末吉','これから運気が上向く予感。今日は準備の日にしてみよう。','🌙'],['凶','慎重さがあなたを助ける日。無理せず、落ち着いていきましょう。','🍃']];
 const fortuneLines=[
@@ -315,6 +315,7 @@ function drawPage(t){
  }
  if(b)b.onclick=async()=>{
   if(b.disabled||quotaBusy)return;
+  if(!eventLoadDone){status.textContent='開催中イベントを確認しています。少し待ってからもう一度押してください。';return;}
   b.disabled=true;panel.classList.remove('draw-complete');panel.classList.add('draw-in-progress');symbol.classList.add('symbol-shuffle');status.textContent='運命を抽選中…';
   await new Promise(resolve=>setTimeout(resolve,950));
   let approved=false,quotaResult=null;

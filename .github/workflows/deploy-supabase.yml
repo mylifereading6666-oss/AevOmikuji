@@ -30,4 +30,5 @@ jobs:
         run: |
           supabase functions deploy health-check \
             --project-ref urlkupivhliwzdgdkygr \
-            --no-verify-jwt
+            --no-verify-jwt \
+            --yes

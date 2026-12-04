@@ -59,7 +59,7 @@ async function signToken(playerId: string, role = "player") {
   const payload = base64url(encoder.encode(JSON.stringify({
     sub: playerId,
     role,
-    exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30,
+    exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 365,
     iss: "AevOmikuji",
   })));
   const body = header + "." + payload;
@@ -207,7 +207,7 @@ Deno.serve(async (req: Request) => {
       if (!playerId) return response({ error: "session_expired" }, 401, origin);
       const rows = await db("aev_omikuji_players?select=id,created_at&id=eq." + encodeURIComponent(playerId) + "&limit=1");
       if (!rows?.length) return response({ error: "session_expired" }, 401, origin);
-      return response({ ok: true, player: { id: rows[0].id, created_at: rows[0].created_at } }, 200, origin);
+      return response({ ok: true, player: { id: rows[0].id, created_at: rows[0].created_at }, session_token: await signToken(playerId) }, 200, origin);
     }
 
 

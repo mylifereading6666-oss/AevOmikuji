@@ -300,7 +300,26 @@ function drawPage(t){
   let questRecordError='';
   if(signedIn){
    try{
+    const beforeData=await authRequest({action:'quest-list'},session);
+    const isQuestDone=q=>{
+     const conditions=q.conditions||[],progress=q.progress||[];
+     const states=conditions.map(c=>{
+      const p=progress.find(x=>x.condition_id===c.id);
+      return Number(p?.progress_count||0)>=Math.max(1,Number(c.required_count)||1);
+     });
+     return q.completion_mode==='any'?states.some(Boolean):states.length>0&&states.every(Boolean);
+    };
+    const completedBefore=new Set((beforeData.quests||[]).filter(isQuestDone).map(q=>q.id));
     await authRequest({action:'quest-record-draw',draw_type:t,result_code:r.result,request_key:r.id},session);
+    const afterData=await authRequest({action:'quest-list'},session);
+    const newlyCompleted=(afterData.quests||[]).filter(q=>isQuestDone(q)&&!completedBefore.has(q.id));
+    if(newlyCompleted.length){
+     const messages=newlyCompleted.map(q=>{
+      const rewards=(q.rewards||[]).map(x=>(x.reward_type==='theme_unlock'?'テーマ：'+(x.reward_name||x.reward_code):'追加抽選回数：'+x.quantity+'回')).join('、');
+      return '「'+q.title+'」を達成しました！'+(rewards?'\\n報酬：'+rewards:'');
+     });
+     window.alert('🎉 クエスト達成！\\n\\n'+messages.join('\\n\\n'));
+    }
     const refreshed=await authRequest({action:'draw-quota',draw_type:t,consume:false},session);
     quotaResult=refreshed.quota||refreshed;
    }catch(e){questRecordError=e.message||'クエスト進捗の記録に失敗しました。'}

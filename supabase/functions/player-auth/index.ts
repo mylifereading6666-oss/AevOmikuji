@@ -250,6 +250,43 @@ Deno.serve(async (req: Request) => {
         return response({ ok: true, counts: { active_events: events?.length || 0, active_quests: quests?.length || 0, pending_support: support?.length || 0 } }, 200, origin);
       }
 
+      if (action === "admin-quest-create") {
+        const title = String(body.title || "").trim();
+        const description = String(body.description || "").trim();
+        const completionMode = String(body.completion_mode || "all");
+        const hasPeriod = body.has_period === true;
+        const isEnabled = body.is_enabled !== false;
+        if (!title || title.length > 100 || description.length > 3000 || !["all", "any"].includes(completionMode)) {
+          return response({ error: "invalid_quest_data" }, 400, origin);
+        }
+        let startsAt: string | null = null;
+        let endsAt: string | null = null;
+        if (hasPeriod) {
+          const start = Date.parse(String(body.starts_at || ""));
+          const end = Date.parse(String(body.ends_at || ""));
+          if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+            return response({ error: "invalid_quest_period" }, 400, origin);
+          }
+          startsAt = new Date(start).toISOString();
+          endsAt = new Date(end).toISOString();
+        }
+        const created = await db("aev_omikuji_quests?select=id,title,description,completion_mode,has_period,starts_at,ends_at,is_enabled,created_at", {
+          method: "POST",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({
+            title,
+            description,
+            completion_mode: completionMode,
+            has_period: hasPeriod,
+            starts_at: startsAt,
+            ends_at: endsAt,
+            is_enabled: isEnabled,
+          }),
+        });
+        if (!created?.[0]?.id) throw new Error("quest_creation_failed");
+        return response({ ok: true, quest: created[0] }, 201, origin);
+      }
+
       if (action === "admin-support-list") {
         const rows = await db("aev_omikuji_support_requests?select=id,sender_anonymous_id,reported_anonymous_id,message,status,admin_reply,id_checked_by_admin,id_match_confirmed,created_at,replied_at&order=created_at.desc&limit=100");
         return response({ ok: true, requests: rows || [] }, 200, origin);

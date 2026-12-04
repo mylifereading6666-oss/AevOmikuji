@@ -646,8 +646,9 @@ Deno.serve(async (req: Request) => {
         if (!/^[0-9a-f-]{36}$/i.test(requestId) || !message || message.length > 3000 || !["need_more_info", "resolved", "id_mismatch"].includes(status)) {
           return response({ error: "invalid_support_reply" }, 400, origin);
         }
-        const existing = await db("aev_omikuji_support_requests?select=id&id=eq." + encodeURIComponent(requestId) + "&limit=1");
+        const existing = await db("aev_omikuji_support_requests?select=id,status&id=eq." + encodeURIComponent(requestId) + "&limit=1");
         if (!existing?.length) return response({ error: "support_request_not_found" }, 404, origin);
+        if (existing[0].status === "resolved") return response({ error: "support_request_resolved" }, 409, origin);
         await db("aev_omikuji_support_messages", {
           method: "POST",
           headers: { Prefer: "return=minimal" },
@@ -671,6 +672,9 @@ Deno.serve(async (req: Request) => {
     }
     if (action === "support-create" || action === "support-thread") {
       return response({ error: "support_request_failed", detail }, 500, origin);
+    }
+    if (action.startsWith("admin-support-") || action === "admin-rescue-issue") {
+      return response({ error: "admin_support_operation_failed", detail }, 500, origin);
     }
     return response({ error: "server_error" }, 500, origin);
   }

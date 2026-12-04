@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
-const APP_VERSION='3.17',UPDATE_KIND='小型アップデート',UPDATE_NOTE='一般ユーザー向けクエスト・問い合わせ画面を追加';
+const APP_VERSION='3.18',UPDATE_KIND='小型アップデート',UPDATE_NOTE='クエストはログイン必須・問い合わせはログアウト中も利用可能';
 document.addEventListener('DOMContentLoaded',()=>{const v=$('#appVersion');if(v)v.textContent='v'+APP_VERSION+'｜'+UPDATE_KIND;const f=$('#footerVersion');if(f)f.textContent='AevOmikuji v'+APP_VERSION+'｜'+UPDATE_KIND;});
 const fortunes=[['大吉','最高の追い風が吹く日。思い切った一歩が、うれしい発見につながりそう。','🌸'],['中吉','焦らず進めば良い流れに。小さな積み重ねが幸運を呼び込みます。','🌿'],['小吉','身近なところにラッキーが。いつもより周りをよく見てみて。','🦊'],['吉','いつものペースが吉。丁寧な行動が安心につながります。','🎐'],['末吉','これから運気が上向く予感。今日は準備の日にしてみよう。','🌙'],['凶','慎重さがあなたを助ける日。無理せず、落ち着いていきましょう。','🍃']];
 const fortuneLines=[
@@ -154,7 +154,9 @@ function questConditionProgress(condition,records){
 function questsPage(){
  app.innerHTML='<div class="page-head"><div class="eyebrow">PLAYER / QUESTS</div><h1 class="page-title">クエスト</h1><p>開催中のクエスト、達成条件、報酬を確認できます。進捗はこの端末に保存された抽選履歴をもとに表示します。</p></div><section class="card" id="questsPanel"><p>クエストを読み込んでいます…</p></section><div class="button-row"><a class="btn subtle" href="#home">ホームへ戻る</a></div>';
  const panel=$('#questsPanel');
- authRequest({action:'quest-list'}).then(data=>{
+ const playerSession=localStorage.getItem(AUTH_SESSION_KEY)||'';
+ if(!playerSession){panel.innerHTML='<h2>ログインが必要です</h2><p>クエストの確認・報酬の受け取りにはプレイヤーアカウントでのログインが必要です。</p><div class="button-row"><a class="btn primary" href="#account">ログイン・アカウント</a><a class="btn subtle" href="#support">ログアウト中のお問い合わせ</a></div>';return}
+ authRequest({action:'session'},playerSession).then(()=>authRequest({action:'quest-list'})).then(data=>{
   const quests=Array.isArray(data.quests)?data.quests:[];
   const now=Date.now();
   const visible=quests.filter(q=>(!q.has_period||(!q.starts_at||Date.parse(q.starts_at)<=now)&&(!q.ends_at||Date.parse(q.ends_at)>=now)));

@@ -192,44 +192,24 @@ async function authRequest(payload,token){const headers={'content-type':'applica
 function resetGuestThemeState(){localStorage.setItem(GUEST_THEME_KEY,JSON.stringify({unlocked:['default'],active:'default'}));localStorage.removeItem(LEGACY_THEME_KEY)}async function syncAdminThemeState(token,username){if(!token||!username)throw new Error('admin_session_missing');themeAdminMode=true;themeAdminReady=false;localStorage.setItem('aevomikuji.admin.username.v1',username);const local=readThemeStorage(adminThemeStorageKey(username));const data=await adminRequest({action:'admin-theme-load'},token);const remote=data.themes&&typeof data.themes==='object'?{unlocked:Array.isArray(data.themes.unlocked)?data.themes.unlocked:['default'],active:typeof data.themes.active==='string'?data.themes.active:'default'}:{unlocked:['default'],active:'default'};const valid=new Set(['default',...themeDefs.map(x=>x.id)]);const merged={unlocked:[...new Set(['default',...remote.unlocked,...local.unlocked].filter(id=>typeof id==='string'&&valid.has(id)))],active:'default'};const preferred=data.has_saved?[remote,local]:[local,remote];const chosen=preferred.find(x=>typeof x.active==='string'&&x.active!=='default'&&valid.has(x.active)&&merged.unlocked.includes(x.active));merged.active=chosen?chosen.active:'default';const saved=await adminRequest({action:'admin-theme-save',themes:merged},token);if(!saved?.ok||!saved.themes)throw new Error('admin_theme_save_failed');const confirmed={unlocked:Array.isArray(saved.themes.unlocked)?saved.themes.unlocked:['default'],active:typeof saved.themes.active==='string'?saved.themes.active:'default'};localStorage.setItem(adminThemeStorageKey(username),JSON.stringify(confirmed));themeAdminReady=true;applyTheme();return confirmed;}async function syncThemeState(token,playerId){themeAdminMode=false;themeAdminReady=false;if(!token)throw new Error('session_missing');if(!playerId){const session=await authRequest({action:'session'},token);playerId=session?.player?.id||''}if(!playerId)throw new Error('player_id_missing');themeCloudReady=false;themeActivePlayerId=playerId;const accountKey=accountThemeStorageKey(playerId);const accountLocal=readThemeStorage(accountKey);const guestLocal=readThemeStorage(GUEST_THEME_KEY);const data=await authRequest({action:'theme-load'},token);const hasRemote=data.has_saved===true;const remote=data.themes&&typeof data.themes==='object'?{unlocked:Array.isArray(data.themes.unlocked)?data.themes.unlocked:['default'],active:typeof data.themes.active==='string'?data.themes.active:'default'}:{unlocked:['default'],active:'default'};const valid=new Set(['default',...themeDefs.map(x=>x.id)]);const sources=[remote,accountLocal,guestLocal];const merged={unlocked:[...new Set(['default',...sources.flatMap(x=>x.unlocked)].filter(id=>typeof id==='string'&&valid.has(id)))],active:'default'};const preferred=hasRemote?[remote,accountLocal,guestLocal]:[accountLocal,guestLocal,remote];const chosen=preferred.find(x=>typeof x.active==='string'&&x.active!=='default'&&valid.has(x.active)&&merged.unlocked.includes(x.active));merged.active=chosen?chosen.active:'default';const saved=await authRequest({action:'theme-save',themes:merged},token);if(!saved?.ok||!saved.themes)throw new Error('theme_save_failed');const confirmed={unlocked:Array.isArray(saved.themes.unlocked)?saved.themes.unlocked:['default'],active:typeof saved.themes.active==='string'?saved.themes.active:'default'};localStorage.setItem(THEME_ACTIVE_USER_KEY,playerId);localStorage.setItem(accountKey,JSON.stringify(confirmed));themeCloudReady=true;resetGuestThemeState();applyTheme();return confirmed;}
 
 const SUPPORT_TICKETS_KEY='aevomikuji.support.tickets.v1';
-function questConditionProgress(condition,records){
- const matching=records.filter(r=>r.type===condition.target_draw&&(!condition.condition_type||condition.condition_type!=='result_count'||r.result===condition.target_result));
- return {count:matching.length,required:Number(condition.required_count)||1};
-}
 function questsPage(){
- app.innerHTML='<div class="page-head"><div class="eyebrow">PLAYER / QUESTS</div><h1 class="page-title">クエスト</h1><p>開催中のクエスト、達成条件、報酬を確認できます。進捗はこの端末に保存された抽選履歴をもとに表示します。</p></div><section class="card" id="questsPanel"><p>クエストを読み込んでいます…</p></section><div class="button-row"><a class="btn subtle" href="#home">ホームへ戻る</a></div>';
- const panel=$('#questsPanel');
- const playerSession=localStorage.getItem(AUTH_SESSION_KEY)||'';
- if(!playerSession){panel.innerHTML='<h2>ログインが必要です</h2><p>クエストの確認・報酬の受け取りにはプレイヤーアカウントでのログインが必要です。</p><div class="button-row"><a class="btn primary" href="#account">ログイン・アカウント</a><a class="btn subtle" href="#support">ログアウト中のお問い合わせ</a></div>';return}
- authRequest({action:'session'},playerSession).then(()=>authRequest({action:'quest-list'})).then(data=>{
-  const quests=Array.isArray(data.quests)?data.quests:[];
-  const now=Date.now();
-  const visible=quests.filter(q=>(!q.has_period||(!q.starts_at||Date.parse(q.starts_at)<=now)&&(!q.ends_at||Date.parse(q.ends_at)>=now)));
+ app.innerHTML='<div class="page-head"><div class="eyebrow">PLAYER / QUESTS</div><h1 class="page-title">クエスト</h1><p>進捗はクエスト発行後の抽選だけをアカウント単位で集計します。達成報酬は自動付与されます。</p></div><section class="card" id="questsPanel"><p>クエストを読み込んでいます…</p></section><div class="button-row"><a class="btn subtle" href="#home">ホームへ戻る</a></div>';
+ const panel=$('#questsPanel'),playerSession=localStorage.getItem(AUTH_SESSION_KEY)||'';
+ if(!playerSession){panel.innerHTML='<h2>ログインが必要です</h2><p>クエストの進捗確認にはプレイヤーアカウントでのログインが必要です。</p><div class="button-row"><a class="btn primary" href="#account">ログイン・アカウント</a></div>';return}
+ authRequest({action:'session'},playerSession).then(()=>authRequest({action:'quest-list'},playerSession)).then(data=>{
+  const quests=Array.isArray(data.quests)?data.quests:[],now=Date.now();
+  const visible=quests.filter(q=>!q.has_period||((!q.starts_at||Date.parse(q.starts_at)<=now)&&(!q.ends_at||Date.parse(q.ends_at)>=now)));
   if(!visible.length){panel.innerHTML='<div class="empty">現在開催中のクエストはありません。</div>';return}
-  const history=read(),records=[...(history.fortune||[]),...(history.lucky||[])].filter(r=>!r.test);
-  let claims={};try{claims=JSON.parse(localStorage.getItem('aevomikuji.quest.claims.v1')||'{}')}catch{}
   panel.innerHTML=visible.map(q=>{
-   const conditions=(q.conditions||[]).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));
-   const rewards=q.rewards||[];
-   const states=conditions.map(c=>questConditionProgress(c,records));
-   const done=q.completion_mode==='any'?states.some(x=>x.count>=x.required):states.length>0&&states.every(x=>x.count>=x.required);
-   const label=q.completion_mode==='any'?'いずれか1つ':'すべて';
-   const conditionHtml=conditions.map((c,i)=>{
-    const p=states[i],draw=c.target_draw==='fortune'?'運勢おみくじ':'ギフト当たりくじ';
-    const kind=c.condition_type==='result_count'?'「'+esc(c.target_result||'')+'」を引く':'抽選する';
-    return '<li>'+esc(draw)+'で'+kind+'：<b>'+p.count+' / '+p.required+'</b></li>';
-   }).join('');
-   const rewardHtml=rewards.map(r=>'<li>'+esc(r.reward_name||r.reward_code||r.reward_type)+' × '+Number(r.quantity||1)+'</li>').join('');
-   const claimable=done&&rewards.length>0&&rewards.every(r=>r.reward_type==='theme_unlock');
-   const claimed=!!claims[q.id];
-   return '<article class="card quest-public-card"><div class="section-heading"><h2>'+esc(q.title)+'</h2><span class="pill">'+(done?'達成':'進行中')+'</span></div><p>'+esc(q.description||'説明はありません。')+'</p>'+(q.has_period?'<p class="small muted">開催期間：'+esc(q.starts_at?new Date(q.starts_at).toLocaleString('ja-JP'):'未設定')+' ～ '+esc(q.ends_at?new Date(q.ends_at).toLocaleString('ja-JP'):'未設定')+'</p>':'<p class="small muted">開催期間：期限なし</p>')+'<h3>達成条件（'+label+'）</h3><ul>'+conditionHtml+'</ul><h3>報酬</h3><ul>'+rewardHtml+'</ul>'+(claimed?'<p class="notice">報酬はこの端末で受け取り済みです。</p>':claimable?'<button class="btn primary questClaim" data-id="'+esc(q.id)+'">テーマ報酬を受け取る</button>':done?'<p class="small muted">達成済みです。追加抽選回数報酬の自動付与は現在未接続です。運営の案内をお待ちください。</p>':'<p class="small muted">条件を達成するとここに受け取り案内が表示されます。</p>')+'</article>';
+   const conditions=(q.conditions||[]).slice().sort((a,b)=>(a.sort_order||0)-(b.sort_order||0)),rewards=q.rewards||[],progress=q.progress||[],granted=q.granted_rewards||[];
+   const states=conditions.map(c=>{const p=progress.find(x=>x.condition_id===c.id),required=Math.max(1,Number(c.required_count)||1),count=Math.min(required,Math.max(0,Number(p?.progress_count)||0));return{count,required,done:count>=required}});
+   const done=q.completion_mode==='any'?states.some(x=>x.done):states.length>0&&states.every(x=>x.done);
+   const conditionHtml=conditions.map((c,i)=>{const p=states[i],draw=c.target_draw==='fortune'?'運勢おみくじ':'ギフト当たりくじ',kind=c.condition_type==='result_count'?'「'+esc(c.target_result||'')+'」を引く':'抽選する',percent=Math.min(100,Math.floor(p.count/p.required*100));return '<li class="quest-condition"><div class="section-heading"><b>'+esc(draw)+'で'+kind+'</b><span>'+p.count+' / '+p.required+'</span></div><div class="quest-progress" role="progressbar" aria-valuemin="0" aria-valuemax="'+p.required+'" aria-valuenow="'+p.count+'"><span style="width:'+percent+'%"></span></div></li>'}).join('');
+   const rewardHtml=rewards.map(r=>{const hit=granted.find(g=>g.reward_type===r.reward_type&&g.reward_code===r.reward_code),name=r.reward_type==='theme_unlock'?'テーマ解放：'+(r.reward_name||r.reward_code):'追加抽選回数';return '<li>'+esc(name)+' × '+Number(r.quantity||1)+(hit?' <span class="pill">自動付与済み</span>':'')+'</li>'}).join('');
+   const allGranted=rewards.length>0&&rewards.every(r=>granted.some(g=>g.reward_type===r.reward_type&&g.reward_code===r.reward_code));
+   const status=done?(allGranted?'達成・報酬付与済み':'達成'):'進行中';
+   return '<article class="card quest-public-card"><div class="section-heading"><h2>'+esc(q.title)+'</h2><span class="pill">'+status+'</span></div><p>'+esc(q.description||'説明はありません。')+'</p>'+(q.has_period?'<p class="small muted">開催期間：'+esc(q.starts_at?new Date(q.starts_at).toLocaleString('ja-JP'):'未設定')+' ～ '+esc(q.ends_at?new Date(q.ends_at).toLocaleString('ja-JP'):'未設定')+'</p>':'<p class="small muted">開催期間：期限なし</p>')+'<h3>達成条件</h3><ul>'+conditionHtml+'</ul><h3>報酬</h3><ul>'+rewardHtml+'</ul>'+(done?'<p class="notice">'+(allGranted?'報酬は自動付与されています。':'達成済みです。報酬付与状態を確認中です。')+'</p>':'<p class="small muted">条件を達成すると報酬が自動付与されます。</p>')+'</article>';
   }).join('');
-  panel.querySelectorAll('.questClaim').forEach(btn=>btn.onclick=()=>{
-   const q=visible.find(x=>String(x.id)===btn.dataset.id);if(!q)return;
-   const state=themeState();
-   for(const r of q.rewards||[]){if(r.reward_type==='theme_unlock'&&themeDefs.some(x=>x.id===r.reward_code)&&!state.unlocked.includes(r.reward_code))state.unlocked.push(r.reward_code)}
-   saveThemeState(state);claims[q.id]=new Date().toISOString();localStorage.setItem('aevomikuji.quest.claims.v1',JSON.stringify(claims));questsPage();
-  });
  }).catch(e=>{panel.innerHTML='<p>クエストを読み込めませんでした：'+esc(e.message)+'</p><button class="btn subtle" id="retryQuests">再読み込み</button>';$('#retryQuests').onclick=questsPage});
 }
 function supportPage(){
@@ -319,10 +299,18 @@ function drawPage(t){
   let r=draw(t,approved);
   panel.classList.remove('draw-in-progress');symbol.classList.remove('symbol-shuffle');
   if(!r){b.disabled=false;return}
+  let questRecordError='';
+  if(signedIn){
+   try{
+    await authRequest({action:'quest-record-draw',draw_type:t,result_code:r.result,request_key:r.id},session);
+    const refreshed=await authRequest({action:'draw-quota',draw_type:t,consume:false},session);
+    quotaResult=refreshed.quota||refreshed;
+   }catch(e){questRecordError=e.message||'クエスト進捗の記録に失敗しました。'}
+  }
   playResultSound(t,r.result);panel.classList.add('draw-complete');
   let left=signedIn?Number(quotaResult.remaining_count)||0:dailyRemaining(t);
   b.disabled=!r.test&&left<=0;b.textContent=left>0?'もう一度引く（残り'+left+'回）':'本日の抽選回数終了';
-  status.textContent='抽選しました：'+r.timestamp+' JST'+(r.test?'':' ／ 残り '+left+'回')+(r.themeReward?'　🎉 テーマ獲得！ '+(themeDefs.find(x=>x.id===r.themeReward)?.name||'')+' '+(themeDefs.find(x=>x.id===r.themeReward)?.emoji||''):'');
+  status.textContent='抽選しました：'+r.timestamp+' JST'+(r.test?'':' ／ 残り '+left+'回')+(r.themeReward?'　🎉 テーマ獲得！ '+(themeDefs.find(x=>x.id===r.themeReward)?.name||'')+' '+(themeDefs.find(x=>x.id===r.themeReward)?.emoji||''):'')+(questRecordError?' ／ クエスト記録エラー：'+questRecordError:'');
   $('#resultPanel').innerHTML=resultHtml(r);$('#resultPanel').classList.add('show');wire(r);
  };
  if(old)wire(old);

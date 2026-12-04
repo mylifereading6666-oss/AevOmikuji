@@ -313,7 +313,7 @@ Deno.serve(async (req: Request) => {
         headers: { Prefer: "return=representation" },
         body: JSON.stringify({
           sender_anonymous_id: senderId,
-          reported_anonymous_id: reportedId || null,
+          reported_anonymous_id: reportedId || "",
           message,
           status: "pending",
         }),

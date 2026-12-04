@@ -540,6 +540,22 @@ Deno.serve(async (req: Request) => {
         return response({ ok: true, counts: { active_events: events?.length || 0, active_quests: quests?.length || 0, pending_support: support?.length || 0 } }, 200, origin);
       }
 
+      if (action === "admin-quest-list") {
+        const quests = await db("aev_omikuji_quests?select=id,title,description,completion_mode,has_period,starts_at,ends_at,is_enabled,created_at&order=created_at.desc&limit=100");
+        const ids = (quests || []).map((q: Record<string, unknown>) => String(q.id)).filter((id: string) => /^[0-9a-f-]{36}$/i.test(id));
+        if (!ids.length) return response({ ok: true, quests: [] }, 200, origin);
+        const filter = "in.(" + ids.join(",") + ")";
+        const [conditions, rewards] = await Promise.all([
+          db("aev_omikuji_quest_conditions?select=id,quest_id,condition_type,target_draw,target_result,required_count,sort_order&quest_id=" + encodeURIComponent(filter) + "&order=sort_order.asc"),
+          db("aev_omikuji_quest_rewards?select=id,quest_id,reward_type,reward_code,reward_name,quantity,reward_settings&quest_id=" + encodeURIComponent(filter)),
+        ]);
+        return response({ ok: true, quests: (quests || []).map((q: Record<string, unknown>) => ({
+          ...q,
+          conditions: (conditions || []).filter((c: Record<string, unknown>) => c.quest_id === q.id),
+          rewards: (rewards || []).filter((r: Record<string, unknown>) => r.quest_id === q.id),
+        })) }, 200, origin);
+      }
+
       if (action === "admin-quest-delete") {
         const questId = String(body.quest_id || "");
         if (!/^[0-9a-f-]{36}$/i.test(questId)) return response({ error: "invalid_quest_id" }, 400, origin);
@@ -674,6 +690,8 @@ Deno.serve(async (req: Request) => {
     console.error("[player-auth] request failed", action, _error);
     const detail = String(_error instanceof Error ? _error.message : _error).slice(0, 240);
     if (action === "draw-quota") return response({ error: "draw_quota_failed", detail }, 500, origin);
+    if (action === "quest-list") return response({ error: "quest_list_failed", detail }, 500, origin);
+    if (action === "admin-quest-list") return response({ error: "admin_quest_list_failed", detail }, 500, origin);
     if (action === "admin-quest-delete") return response({ error: "admin_quest_delete_failed", detail }, 500, origin);
     if (action === "admin-theme-load" || action === "admin-theme-save") {
       return response({ error: "admin_theme_sync_failed", detail }, 500, origin);

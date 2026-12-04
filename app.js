@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
-const APP_VERSION='3.2',UPDATE_KIND='小型アップデート',UPDATE_NOTE='クエスト作成ページを独立';
+const APP_VERSION='3.3',UPDATE_KIND='小型アップデート',UPDATE_NOTE='クエスト条件・報酬のドロップボックスと数量設定を追加';
 document.addEventListener('DOMContentLoaded',()=>{const v=$('#appVersion');if(v)v.textContent='v'+APP_VERSION+'｜'+UPDATE_KIND;const f=$('#footerVersion');if(f)f.textContent='AevOmikuji v'+APP_VERSION+'｜'+UPDATE_KIND;});
 const fortunes=[['大吉','最高の追い風が吹く日。思い切った一歩が、うれしい発見につながりそう。','🌸'],['中吉','焦らず進めば良い流れに。小さな積み重ねが幸運を呼び込みます。','🌿'],['小吉','身近なところにラッキーが。いつもより周りをよく見てみて。','🦊'],['吉','いつものペースが吉。丁寧な行動が安心につながります。','🎐'],['末吉','これから運気が上向く予感。今日は準備の日にしてみよう。','🌙'],['凶','慎重さがあなたを助ける日。無理せず、落ち着いていきましょう。','🍃']];
 const fortuneLines=[
@@ -69,32 +69,52 @@ adminRequest({action:'admin-status'}).then(x=>x.configured?showLogin():showSetup
 
 function adminQuestCreatePage(){
  const token=localStorage.getItem(ADMIN_SESSION_KEY)||'';
- app.innerHTML='<div class="page-head"><div class="eyebrow">ADMINISTRATOR / QUEST BUILDER</div><h1 class="page-title">クエスト作成</h1><p>クエストの基本情報を登録する専用ページです。</p></div><section class="card" id="questCreatePanel"><p class="muted">管理者セッションを確認しています…</p></section><div class="button-row"><a class="btn subtle" href="#admin">管理者ダッシュボードへ戻る</a><a class="btn subtle" href="#home">ホームへ</a></div>';
+ app.innerHTML='<div class="page-head"><div class="eyebrow">ADMINISTRATOR / QUEST BUILDER</div><h1 class="page-title">クエスト作成</h1><p>条件と報酬をドロップボックスから選び、必要な数量を指定します。</p></div><section class="card" id="questCreatePanel"><p class="muted">管理者セッションを確認しています…</p></section><div class="button-row"><a class="btn subtle" href="#admin">管理者ダッシュボードへ戻る</a><a class="btn subtle" href="#home">ホームへ</a></div>';
  const panel=$('#questCreatePanel');
  if(!token){panel.innerHTML='<p>管理者ログインが必要です。</p><a class="btn primary" href="#admin">管理者ログインへ</a>';return}
  adminRequest({action:'admin-session'},token).then(()=>{
-  panel.innerHTML='<h2>クエストの基本情報</h2><p class="small muted">このページではタイトル・説明・開催期間などの基本情報を登録します。達成条件と報酬の設定は、次の管理機能で追加します。</p><label>クエスト名<input id="questTitle" type="text" maxlength="100" required placeholder="例：運勢おみくじを引こう"></label><label>説明<textarea id="questDescription" rows="4" maxlength="3000" placeholder="クエストの内容を入力"></textarea></label><label>達成条件の判定方式<select id="questCompletionMode"><option value="all">すべての条件を達成</option><option value="any">いずれか1つの条件を達成</option></select></label><label class="check-row"><input id="questHasPeriod" type="checkbox"> 開催期間を設定する</label><div id="questPeriodFields" hidden><label>開始日時<input id="questStartsAt" type="datetime-local"></label><label>終了日時<input id="questEndsAt" type="datetime-local"></label></div><label class="check-row"><input id="questEnabled" type="checkbox" checked> 作成後すぐに有効化する</label><div class="button-row"><button class="btn primary" id="saveQuest">クエストを作成</button><a class="btn subtle" href="#admin">キャンセル</a></div><p class="small muted" id="questCreateStatus" role="status"></p>';
-  const period=$('#questHasPeriod'),fields=$('#questPeriodFields'),status=$('#questCreateStatus'),save=$('#saveQuest');
-  period.onchange=()=>{fields.hidden=!period.checked};
-  save.onclick=async()=>{
-   const title=$('#questTitle').value.trim(),description=$('#questDescription').value.trim(),hasPeriod=period.checked;
+  panel.innerHTML='<h2>① 基本情報</h2><label>クエスト名<input id="questTitle" type="text" maxlength="100" placeholder="クエスト名"></label><label>説明<textarea id="questDescription" rows="3" maxlength="3000" placeholder="クエストの説明"></textarea></label><label>達成条件の判定方式<select id="questCompletionMode"><option value="all">すべての条件を達成</option><option value="any">いずれか1つの条件を達成</option></select></label><label class="check-row"><input id="questHasPeriod" type="checkbox"> 開催期間を設定する</label><div id="questPeriodFields" hidden><label>開始日時<input id="questStartsAt" type="datetime-local"></label><label>終了日時<input id="questEndsAt" type="datetime-local"></label></div><label class="check-row"><input id="questEnabled" type="checkbox" checked> 作成後すぐに有効化</label><hr><h2>② 達成条件</h2><p class="small muted">ドロップボックスから条件を選択し、対象のおみくじ・結果・必要回数を指定します。</p><div id="questConditions"></div><div class="button-row"><button class="btn subtle" id="addQuestCondition">＋ 条件を追加</button></div><hr><h2>③ 報酬</h2><p class="small muted">報酬の種類と付与数量を設定します。</p><div id="questRewards"></div><div class="button-row"><button class="btn subtle" id="addQuestReward">＋ 報酬を追加</button></div><hr><div class="button-row"><button class="btn primary" id="saveQuest">クエストを作成</button><a class="btn subtle" href="#admin">キャンセル</a></div><p class="small muted" id="questCreateStatus" role="status"></p>';
+  const conditions=$('#questConditions'),rewards=$('#questRewards'),status=$('#questCreateStatus');
+  const conditionOptions=[['draw_count','指定したおみくじを引く'],['result_count','指定した結果を引く']];
+  const drawOptions='<option value="fortune">運勢おみくじ</option><option value="lucky">ギフト当たりくじ</option>';
+  const resultOptions='<option value="大吉">大吉</option><option value="中吉">中吉</option><option value="小吉">小吉</option><option value="吉">吉</option><option value="末吉">末吉</option><option value="凶">凶</option><option value="大当たり">大当たり</option><option value="当たり">当たり</option><option value="ハズレ">ハズレ</option>';
+  const rewardOptions=[['extra_draw','追加抽選回数'],['theme_unlock','テーマ解放'],['event_bonus','イベントボーナス']];
+  function addCondition(){
+   const card=document.createElement('article');card.className='card quest-config-row';
+   card.innerHTML='<div class="button-row"><b>条件</b><button class="btn subtle removeCondition" type="button">削除</button></div><label>条件の種類<select class="conditionType">'+conditionOptions.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></label><label>対象のおみくじ<select class="conditionDraw">'+drawOptions+'</select></label><label class="conditionResultWrap" hidden>対象の結果<select class="conditionResult">'+resultOptions+'</select></label><label>必要回数・数量<input class="conditionCount" type="number" min="1" max="1000000" value="1" step="1"></label>';
+   conditions.appendChild(card);
+   const type=card.querySelector('.conditionType'),wrap=card.querySelector('.conditionResultWrap'),draw=card.querySelector('.conditionDraw');
+   function update(){wrap.hidden=type.value!=='result_count';const lucky=draw.value==='lucky';const sel=card.querySelector('.conditionResult');sel.innerHTML=lucky?'<option value="大当たり">大当たり</option><option value="当たり">当たり</option><option value="ハズレ">ハズレ</option>':resultOptions}
+   type.onchange=update;draw.onchange=update;card.querySelector('.removeCondition').onclick=()=>card.remove();update();
+  }
+  function addReward(){
+   const card=document.createElement('article');card.className='card quest-config-row';
+   card.innerHTML='<div class="button-row"><b>報酬</b><button class="btn subtle removeReward" type="button">削除</button></div><label>報酬の種類<select class="rewardType">'+rewardOptions.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></label><label>報酬名・コード<input class="rewardCode" type="text" maxlength="100" placeholder="例：golden-theme / 追加抽選"></label><label>付与数量<input class="rewardQuantity" type="number" min="1" max="1000000" value="1" step="1"></label>';
+   rewards.appendChild(card);card.querySelector('.removeReward').onclick=()=>card.remove();
+  }
+  $('#addQuestCondition').onclick=addCondition;$('#addQuestReward').onclick=addReward;addCondition();addReward();
+  $('#questHasPeriod').onchange=()=>{$('#questPeriodFields').hidden=!$('#questHasPeriod').checked};
+  $('#saveQuest').onclick=async()=>{
+   const title=$('#questTitle').value.trim(),description=$('#questDescription').value.trim(),hasPeriod=$('#questHasPeriod').checked;
+   const conditionRows=[...conditions.querySelectorAll('.quest-config-row')],rewardRows=[...rewards.querySelectorAll('.quest-config-row')];
    if(!title){status.textContent='クエスト名を入力してください。';return}
+   if(!conditionRows.length){status.textContent='達成条件を1つ以上追加してください。';return}
+   if(!rewardRows.length){status.textContent='報酬を1つ以上追加してください。';return}
+   const conditionData=conditionRows.map(card=>({condition_type:card.querySelector('.conditionType').value,target_draw:card.querySelector('.conditionDraw').value,target_result:card.querySelector('.conditionType').value==='result_count'?card.querySelector('.conditionResult').value:null,required_count:Number(card.querySelector('.conditionCount').value)}));
+   const rewardData=rewardRows.map(card=>({reward_type:card.querySelector('.rewardType').value,reward_code:card.querySelector('.rewardCode').value.trim(),reward_name:card.querySelector('.rewardCode').value.trim(),quantity:Number(card.querySelector('.rewardQuantity').value)}));
+   if(conditionData.some(x=>!Number.isInteger(x.required_count)||x.required_count<1||x.required_count>1000000)||rewardData.some(x=>!Number.isInteger(x.quantity)||x.quantity<1||x.quantity>1000000||!x.reward_code)){status.textContent='条件の必要回数・報酬数量は1〜1,000,000の整数、報酬名・コードは必須です。';return}
    let startsAt=null,endsAt=null;
-   if(hasPeriod){
-    const a=$('#questStartsAt').value,b=$('#questEndsAt').value;
-    if(!a||!b){status.textContent='開催期間の開始日時と終了日時を入力してください。';return}
-    startsAt=new Date(a).toISOString();endsAt=new Date(b).toISOString();
-    if(new Date(endsAt)<=new Date(startsAt)){status.textContent='終了日時は開始日時より後にしてください。';return}
-   }
-   save.disabled=true;status.textContent='クエストを作成しています…';
+   if(hasPeriod){const a=$('#questStartsAt').value,b=$('#questEndsAt').value;if(!a||!b){status.textContent='開始日時と終了日時を入力してください。';return}startsAt=new Date(a).toISOString();endsAt=new Date(b).toISOString();if(new Date(endsAt)<=new Date(startsAt)){status.textContent='終了日時は開始日時より後にしてください。';return}}
+   const save=$('#saveQuest');save.disabled=true;status.textContent='クエストと条件・報酬を保存しています…';
    try{
-    const result=await adminRequest({action:'admin-quest-create',title,description,completion_mode:$('#questCompletionMode').value,has_period:hasPeriod,starts_at:startsAt,ends_at:endsAt,is_enabled:$('#questEnabled').checked},token);
-    panel.innerHTML='<h2>クエストの基本情報を登録しました</h2><p>クエストID：<code>'+esc(result.quest.id)+'</code></p><p class="small muted">現在は基本情報のみ登録されています。達成条件・報酬はまだ設定されていません。</p><div class="button-row"><a class="btn primary" href="#admin">管理者ダッシュボードへ戻る</a><button class="btn subtle" id="createAnotherQuest">続けて作成</button></div>';
+    const result=await adminRequest({action:'admin-quest-create',title,description,completion_mode:$('#questCompletionMode').value,has_period:hasPeriod,starts_at:startsAt,ends_at:endsAt,is_enabled:$('#questEnabled').checked,conditions:conditionData,rewards:rewardData},token);
+    panel.innerHTML='<h2>クエストを登録しました</h2><p>クエストID：<code>'+esc(result.quest.id)+'</code></p><p>達成条件：'+result.conditions_count+'件</p><p>報酬：'+result.rewards_count+'件</p><p class="small muted">条件と報酬の設定をデータベースに保存しました。実際の進捗カウント・報酬付与処理は別途接続が必要です。</p><div class="button-row"><a class="btn primary" href="#admin">管理者ダッシュボードへ戻る</a><button class="btn subtle" id="createAnotherQuest">続けて作成</button></div>';
     $('#createAnotherQuest').onclick=()=>adminQuestCreatePage();
    }catch(e){status.textContent=e.message;save.disabled=false}
   };
  }).catch(()=>{panel.innerHTML='<p>管理者セッションの有効期限が切れています。再ログインしてください。</p><a class="btn primary" href="#admin">管理者ログインへ</a>'});
 }
+
 async function authRequest(payload,token){const headers={'content-type':'application/json'};if(token)headers.authorization='Bearer '+token;const res=await fetch(AUTH_API,{method:'POST',headers,body:JSON.stringify(payload)});let data={};try{data=await res.json()}catch(e){}if(!res.ok)throw new Error(data.error==='invalid_credentials'?'匿名IDまたはパスワードが違います。':data.error==='session_expired'?'ログイン期限が切れました。':'通信またはサーバーでエラーが発生しました。');return data}
 function accountPage(){const session=localStorage.getItem(AUTH_SESSION_KEY)||'';app.innerHTML='<div class="page-head"><div class="eyebrow">PLAYER ACCOUNT</div><h1 class="page-title">アカウント</h1><p>メールアドレス登録なしで利用できる匿名アカウントです。</p></div><section class="card" id="accountPanel"><p class="muted">ログイン状態を確認しています…</p></section><div class="button-row"><a class="btn subtle" href="#home">ホームへ戻る</a></div>';const panel=$('#accountPanel');const renderSignedOut=()=>{panel.innerHTML='<h2>アカウントを作成・ログイン</h2><p class="small muted">新規作成すると匿名IDとランダムパスワードが一度だけ発行されます。必ず控えてください。</p><div class="button-row"><button class="btn primary" id="createAccount">匿名アカウントを新規作成</button></div><hr><h3>既存アカウントでログイン</h3><label>匿名ID<input id="loginAnonymousId" type="text" autocomplete="username" placeholder="AEV-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"></label><label>パスワード<input id="loginPassword" type="password" autocomplete="current-password" placeholder="発行されたパスワード"></label><div class="button-row"><button class="btn primary" id="loginAccount">ログイン</button></div><p class="small muted" id="accountStatus" role="status"></p>';$('#createAccount').onclick=async()=>{const b=$('#createAccount'),status=$('#accountStatus');b.disabled=true;status.textContent='アカウントを作成しています…';try{const data=await authRequest({action:'register'});localStorage.setItem(AUTH_SESSION_KEY,data.session_token);panel.innerHTML='<h2>アカウントを発行しました</h2><div class="notice"><p><b>匿名ID</b></p><p class="account-secret" id="issuedId">'+esc(data.anonymous_id)+'</p><button class="btn subtle" id="copyIssuedId">匿名IDをコピー</button><p><b>パスワード</b></p><p class="account-secret" id="issuedPassword">'+esc(data.password)+'</p><button class="btn subtle" id="copyIssuedPassword">パスワードをコピー</button></div><p class="small muted">重要：この画面を離れると、発行時のパスワードは再表示できません。匿名IDとパスワードの両方を安全な場所に控えてください。紛失した場合はサポートから本人確認を申請してください。</p><div class="button-row"><button class="btn primary" id="credentialsSaved">控えました。続ける</button></div>';$('#copyIssuedId').onclick=()=>navigator.clipboard?.writeText(data.anonymous_id);$('#copyIssuedPassword').onclick=()=>navigator.clipboard?.writeText(data.password);$('#credentialsSaved').onclick=()=>accountPage()}catch(e){status.textContent=e.message;b.disabled=false}};$('#loginAccount').onclick=async()=>{const b=$('#loginAccount'),status=$('#accountStatus');b.disabled=true;status.textContent='ログインしています…';try{const data=await authRequest({action:'login',anonymous_id:$('#loginAnonymousId').value,password:$('#loginPassword').value});localStorage.setItem(AUTH_SESSION_KEY,data.session_token);accountPage()}catch(e){status.textContent=e.message;b.disabled=false}}};if(!session){renderSignedOut();return}authRequest({action:'session'},session).then(data=>{panel.innerHTML='<h2>ログイン中</h2><p>匿名アカウントにログインしています。</p><p class="small muted">セッションは最長30日間有効です。ログアウトすると、この端末のログイン状態を解除します。</p><div class="button-row"><button class="btn subtle" id="logoutAccount">ログアウト</button></div>';$('#logoutAccount').onclick=()=>{localStorage.removeItem(AUTH_SESSION_KEY);accountPage()}}).catch(()=>{localStorage.removeItem(AUTH_SESSION_KEY);renderSignedOut()})}
 

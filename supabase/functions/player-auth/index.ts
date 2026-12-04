@@ -417,7 +417,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "event-list") {
       const now = new Date().toISOString();
-      const events = await db("aev_omikuji_events?select=id,title,description,draw_type,target_result,multiplier,starts_at,ends_at&is_enabled=eq.true&starts_at=lte." + encodeURIComponent(now) + "&ends_at=gt." + encodeURIComponent(now) + "&order=ends_at.asc&limit=30");
+      const events = await db("aev_omikuji_events?select=id,title,description,draw_type,target_result,target_results,excluded_results,multiplier,starts_at,ends_at&is_enabled=eq.true&starts_at=lte." + encodeURIComponent(now) + "&ends_at=gt." + encodeURIComponent(now) + "&order=ends_at.asc&limit=30");
       return response({ ok: true, events: events || [] }, 200, origin);
     }
 
@@ -547,7 +547,7 @@ Deno.serve(async (req: Request) => {
       }
 
       if (action === "admin-event-list") {
-        const events = await db("aev_omikuji_events?select=id,title,description,draw_type,target_result,multiplier,starts_at,ends_at,is_enabled,created_at,updated_at&order=created_at.desc&limit=100");
+        const events = await db("aev_omikuji_events?select=id,title,description,draw_type,target_result,target_results,excluded_results,multiplier,starts_at,ends_at,is_enabled,created_at,updated_at&order=created_at.desc&limit=100");
         return response({ ok: true, events: events || [] }, 200, origin);
       }
 
@@ -562,16 +562,26 @@ Deno.serve(async (req: Request) => {
         const ends = Date.parse(String(body.ends_at || ""));
         const enabled = body.is_enabled !== false;
         const allowedFortune = ["大吉", "中吉", "小吉", "吉", "末吉", "凶"];
-        const validTarget = drawType === "fortune" ? allowedFortune.includes(targetResult) :
-          drawType === "lucky" ? targetResult === "当たり" : false;
+        const allowedLucky = ["大当たり", "当たり"];
+        const allowed = drawType === "fortune" ? allowedFortune : drawType === "lucky" ? allowedLucky : [];
+        const targetResults = Array.isArray(body.target_results) ? body.target_results : [targetResult];
+        const excludedResults = Array.isArray(body.excluded_results) ? body.excluded_results : [];
+        const validTargets = targetResults.length >= 1 && targetResults.length <= allowed.length &&
+          targetResults.every((x: unknown) => typeof x === "string" && allowed.includes(x)) &&
+          new Set(targetResults).size === targetResults.length;
+        const validExclusions = excludedResults.length <= allowed.length &&
+          excludedResults.every((x: unknown) => typeof x === "string" && allowed.includes(x)) &&
+          new Set(excludedResults).size === excludedResults.length;
+        const effectiveTargets = targetResults.filter((x: string) => !excludedResults.includes(x));
         if ((id && !/^[0-9a-f-]{36}$/i.test(id)) || !title || title.length > 100 ||
-            description.length > 1000 || !validTarget ||
+            description.length > 1000 || !validTargets || !validExclusions || !effectiveTargets.length ||
             ![1.5, 2, 3, 5, 10].includes(multiplier) ||
             !Number.isFinite(starts) || !Number.isFinite(ends) || ends <= starts) {
           return response({ error: "invalid_event_data" }, 400, origin);
         }
         const payload = {
-          title, description, draw_type: drawType, target_result: targetResult,
+          title, description, draw_type: drawType, target_result: targetResults[0],
+          target_results: targetResults, excluded_results: excludedResults,
           multiplier, starts_at: new Date(starts).toISOString(),
           ends_at: new Date(ends).toISOString(), is_enabled: enabled,
           updated_at: new Date().toISOString(),

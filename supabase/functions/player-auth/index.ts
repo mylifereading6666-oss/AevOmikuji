@@ -623,7 +623,7 @@ Deno.serve(async (req: Request) => {
         const playerId = players?.[0]?.id;
         if (!playerId) return response({ error: "rescue_target_account_not_found" }, 404, origin);
         const code = base64url(randomBytes(36)), expiresAt = new Date(Date.now() + 24*60*60*1000).toISOString();
-        await db("aev_omikuji_rescue_tokens", { method:"POST", headers:{Prefer:"return=minimal"}, body:JSON.stringify({token_hash:await sha256(code),player_id:playerId,request_id:requestId,expires_at:expiresAt,created_by:username}) });
+        await db("aev_omikuji_rescue_tokens", { method:"POST", headers:{Prefer:"return=minimal"}, body:JSON.stringify({token_hash:await sha256(code),player_id:playerId,request_id:requestId,expires_at:expiresAt,created_by:adminUsername}) });
         const rescueUrl = ALLOWED_ORIGIN + "/AevOmikuji/#rescue/" + code;
         const message = "【アカウント救済ページ】\n本人確認後のパスワード再設定用リンクです。\n" + rescueUrl + "\n有効期限：発行から24時間・1回限り。使用済みまたは期限切れの場合は再発行を依頼してください。";
         const inserted = await db("aev_omikuji_support_messages", { method:"POST", headers:{Prefer:"return=representation"}, body:JSON.stringify({request_id:requestId,sender_type:"admin",message}) });

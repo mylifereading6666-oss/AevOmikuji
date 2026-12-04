@@ -121,3 +121,18 @@ body.theme-rainbow .hero-seal{border-color:#e9d4ff;background:conic-gradient(#ff
 .password-change-status{min-height:1.5em;margin:12px 0 0;text-align:center;line-height:1.7}
 .account-session-actions{justify-content:flex-end}
 @media(max-width:520px){.password-change-card{padding:15px}.password-change-heading h3{font-size:17px}.password-change-steps{padding-left:34px}}
+
+/* Probability-up event management */
+.event-live-item,.event-admin-item{margin-top:14px;padding:15px;border:1px solid #8294c955;border-radius:14px;background:#0d1428}
+.event-live-item p,.event-admin-item p{margin:8px 0;line-height:1.65}
+.event-live-item .pill,.event-admin-item .pill{display:inline-flex;max-width:100%;white-space:normal;line-height:1.5}
+#eventEditor{scroll-margin-top:18px}
+#eventEditor label{display:grid;gap:7px;margin:13px 0;font-weight:700;font-size:14px}
+#eventEditor input:not([type=checkbox]),#eventEditor select,#eventEditor textarea{box-sizing:border-box;width:100%;min-height:46px;padding:11px 13px;border:1px solid #8294c977;border-radius:11px;background:#0a1022;color:#f4f6ff;font:inherit;font-size:16px}
+#eventEditor textarea{min-height:76px;resize:vertical}
+#eventEditor input:focus,#eventEditor select:focus,#eventEditor textarea:focus{outline:2px solid #9eb8ff;outline-offset:2px}
+#eventEditor .check-row{display:flex;align-items:center;gap:9px}
+#eventEditor .check-row input{width:19px;height:19px}
+.event-admin-item .section-heading{align-items:center;gap:10px}
+.event-admin-item .section-heading h3{margin:0;overflow-wrap:anywhere}
+@media(max-width:520px){.event-admin-item .button-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.event-admin-item .button-row .btn{width:100%;min-width:0}.event-live-item,.event-admin-item{padding:12px}}

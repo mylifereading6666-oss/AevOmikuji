@@ -2,3 +2,6 @@ project_id = "urlkupivhliwzdgdkygr"
 
 [functions.health-check]
 verify_jwt = false
+
+[functions.player-auth]
+verify_jwt = false

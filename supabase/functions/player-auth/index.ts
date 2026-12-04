@@ -584,8 +584,12 @@ Deno.serve(async (req: Request) => {
     return response({ error: "unknown_action" }, 400, origin);
   } catch (_error) {
     console.error("[player-auth] request failed", action, _error);
+    const detail = String(_error instanceof Error ? _error.message : _error).slice(0, 240);
     if (action === "admin-theme-load" || action === "admin-theme-save") {
-      return response({ error: "admin_theme_sync_failed", detail: String(_error instanceof Error ? _error.message : _error).slice(0, 240) }, 500, origin);
+      return response({ error: "admin_theme_sync_failed", detail }, 500, origin);
+    }
+    if (action === "support-create" || action === "support-thread") {
+      return response({ error: "support_request_failed", detail }, 500, origin);
     }
     return response({ error: "server_error" }, 500, origin);
   }

@@ -90,7 +90,20 @@ async function db(path: string, init: RequestInit = {}) {
     },
   });
   const text = await res.text();
-  if (!res.ok) throw new Error("database_error_" + res.status + ":" + text.slice(0, 300));
+  if (!res.ok) {
+    let diagnostic = text.slice(0, 300);
+    try {
+      const parsed = JSON.parse(text);
+      diagnostic = JSON.stringify({
+        code: parsed.code || null,
+        message: parsed.message || null,
+        hint: parsed.hint || null,
+      }).slice(0, 500);
+    } catch {
+      // Keep the bounded response text when PostgREST does not return JSON.
+    }
+    throw new Error("database_error_" + res.status + ":" + diagnostic);
+  }
   return text ? JSON.parse(text) : null;
 }
 function makeCredentials() {

@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
-const APP_VERSION='3.4',UPDATE_KIND='小型アップデート',UPDATE_NOTE='報酬名・報酬コードを連動するドロップボックスに変更';
+const APP_VERSION='3.5',UPDATE_KIND='小型アップデート',UPDATE_NOTE='未実装のイベントボーナス報酬を選択肢から削除';
 document.addEventListener('DOMContentLoaded',()=>{const v=$('#appVersion');if(v)v.textContent='v'+APP_VERSION+'｜'+UPDATE_KIND;const f=$('#footerVersion');if(f)f.textContent='AevOmikuji v'+APP_VERSION+'｜'+UPDATE_KIND;});
 const fortunes=[['大吉','最高の追い風が吹く日。思い切った一歩が、うれしい発見につながりそう。','🌸'],['中吉','焦らず進めば良い流れに。小さな積み重ねが幸運を呼び込みます。','🌿'],['小吉','身近なところにラッキーが。いつもより周りをよく見てみて。','🦊'],['吉','いつものペースが吉。丁寧な行動が安心につながります。','🎐'],['末吉','これから運気が上向く予感。今日は準備の日にしてみよう。','🌙'],['凶','慎重さがあなたを助ける日。無理せず、落ち着いていきましょう。','🍃']];
 const fortuneLines=[
@@ -78,7 +78,7 @@ function adminQuestCreatePage(){
   const conditionOptions=[['draw_count','指定したおみくじを引く'],['result_count','指定した結果を引く']];
   const drawOptions='<option value="fortune">運勢おみくじ</option><option value="lucky">ギフト当たりくじ</option>';
   const resultOptions='<option value="大吉">大吉</option><option value="中吉">中吉</option><option value="小吉">小吉</option><option value="吉">吉</option><option value="末吉">末吉</option><option value="凶">凶</option><option value="大当たり">大当たり</option><option value="当たり">当たり</option><option value="ハズレ">ハズレ</option>';
-  const rewardOptions=[['extra_draw','追加抽選回数'],['theme_unlock','テーマ解放'],['event_bonus','イベントボーナス']];
+  const rewardOptions=[['extra_draw','追加抽選回数'],['theme_unlock','テーマ解放']];
   function addCondition(){
    const card=document.createElement('article');card.className='card quest-config-row';
    card.innerHTML='<div class="button-row"><b>条件</b><button class="btn subtle removeCondition" type="button">削除</button></div><label>条件の種類<select class="conditionType">'+conditionOptions.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></label><label>対象のおみくじ<select class="conditionDraw">'+drawOptions+'</select></label><label class="conditionResultWrap" hidden>対象の結果<select class="conditionResult">'+resultOptions+'</select></label><label>必要回数・数量<input class="conditionCount" type="number" min="1" max="1000000" value="1" step="1"></label>';
@@ -96,7 +96,6 @@ function adminQuestCreatePage(){
     let options=[];
     if(type.value==='theme_unlock') options=themeDefs.map(x=>({code:x.id,name:x.name+' '+x.emoji}));
     else if(type.value==='extra_draw') options=[{code:'extra_draw',name:'追加抽選回数'}];
-    else options=[{code:'event_bonus',name:'イベントボーナス'}];
     const html=options.map(x=>'<option value="'+x.code+'">'+x.name+'</option>').join('');
     name.innerHTML=html;code.innerHTML=html;
    }

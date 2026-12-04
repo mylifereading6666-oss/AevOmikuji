@@ -415,6 +415,12 @@ Deno.serve(async (req: Request) => {
       return response({ ok: true }, 200, origin);
     }
 
+    if (action === "event-list") {
+      const now = new Date().toISOString();
+      const events = await db("aev_omikuji_events?select=id,title,description,draw_type,target_result,multiplier,starts_at,ends_at&is_enabled=eq.true&starts_at=lte." + encodeURIComponent(now) + "&ends_at=gt." + encodeURIComponent(now) + "&order=ends_at.asc&limit=30");
+      return response({ ok: true, events: events || [] }, 200, origin);
+    }
+
     if (action === "admin-status") {
       const rows = await db("aev_omikuji_admins?select=username&limit=1");
       return response({ ok: true, configured: Boolean(rows?.length) }, 200, origin);
@@ -538,6 +544,61 @@ Deno.serve(async (req: Request) => {
           db("aev_omikuji_support_requests?select=id&status=eq.pending"),
         ]);
         return response({ ok: true, counts: { active_events: events?.length || 0, active_quests: quests?.length || 0, pending_support: support?.length || 0 } }, 200, origin);
+      }
+
+      if (action === "admin-event-list") {
+        const events = await db("aev_omikuji_events?select=id,title,description,draw_type,target_result,multiplier,starts_at,ends_at,is_enabled,created_at,updated_at&order=created_at.desc&limit=100");
+        return response({ ok: true, events: events || [] }, 200, origin);
+      }
+
+      if (action === "admin-event-save") {
+        const id = String(body.id || "");
+        const title = String(body.title || "").trim();
+        const description = String(body.description || "").trim();
+        const drawType = String(body.draw_type || "");
+        const targetResult = String(body.target_result || "");
+        const multiplier = Number(body.multiplier);
+        const starts = Date.parse(String(body.starts_at || ""));
+        const ends = Date.parse(String(body.ends_at || ""));
+        const enabled = body.is_enabled !== false;
+        const allowedFortune = ["大吉", "中吉", "小吉", "吉", "末吉", "凶"];
+        const validTarget = drawType === "fortune" ? allowedFortune.includes(targetResult) :
+          drawType === "lucky" ? targetResult === "当たり" : false;
+        if ((id && !/^[0-9a-f-]{36}$/i.test(id)) || !title || title.length > 100 ||
+            description.length > 1000 || !validTarget ||
+            ![1.5, 2, 3, 5, 10].includes(multiplier) ||
+            !Number.isFinite(starts) || !Number.isFinite(ends) || ends <= starts) {
+          return response({ error: "invalid_event_data" }, 400, origin);
+        }
+        const payload = {
+          title, description, draw_type: drawType, target_result: targetResult,
+          multiplier, starts_at: new Date(starts).toISOString(),
+          ends_at: new Date(ends).toISOString(), is_enabled: enabled,
+          updated_at: new Date().toISOString(),
+        };
+        if (id) {
+          const updated = await db("aev_omikuji_events?id=eq." + encodeURIComponent(id) + "&select=id", {
+            method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(payload),
+          });
+          if (!updated?.length) return response({ error: "event_not_found" }, 404, origin);
+          return response({ ok: true, id }, 200, origin);
+        }
+        const created = await db("aev_omikuji_events?select=id", {
+          method: "POST", headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ ...payload, created_at: new Date().toISOString() }),
+        });
+        if (!created?.[0]?.id) throw new Error("event_create_not_confirmed");
+        return response({ ok: true, id: created[0].id }, 201, origin);
+      }
+
+      if (action === "admin-event-delete") {
+        const id = String(body.id || "");
+        if (!/^[0-9a-f-]{36}$/i.test(id)) return response({ error: "invalid_event_id" }, 400, origin);
+        const deleted = await db("aev_omikuji_events?id=eq." + encodeURIComponent(id), {
+          method: "DELETE", headers: { Prefer: "return=representation" },
+        });
+        if (!Array.isArray(deleted) || deleted.length !== 1) return response({ error: "event_not_found" }, 404, origin);
+        return response({ ok: true }, 200, origin);
       }
 
       if (action === "admin-quest-list") {

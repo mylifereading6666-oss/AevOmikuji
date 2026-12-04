@@ -509,6 +509,18 @@ Deno.serve(async (req: Request) => {
         return response({ ok: true, counts: { active_events: events?.length || 0, active_quests: quests?.length || 0, pending_support: support?.length || 0 } }, 200, origin);
       }
 
+      if (action === "admin-quest-delete") {
+        const questId = String(body.quest_id || "");
+        if (!/^[0-9a-f-]{36}$/i.test(questId)) return response({ error: "invalid_quest_id" }, 400, origin);
+        const existing = await db("aev_omikuji_quests?select=id,title&id=eq." + encodeURIComponent(questId) + "&limit=1");
+        if (!existing?.length) return response({ error: "quest_not_found" }, 404, origin);
+        await db("aev_omikuji_quest_conditions?quest_id=eq." + encodeURIComponent(questId), { method: "DELETE", headers: { Prefer: "return=minimal" } });
+        await db("aev_omikuji_quest_rewards?quest_id=eq." + encodeURIComponent(questId), { method: "DELETE", headers: { Prefer: "return=minimal" } });
+        const deleted = await db("aev_omikuji_quests?id=eq." + encodeURIComponent(questId), { method: "DELETE", headers: { Prefer: "return=representation" } });
+        if (!Array.isArray(deleted) || deleted.length !== 1) throw new Error("quest_delete_not_confirmed");
+        return response({ ok: true, deleted_quest: { id: questId, title: existing[0].title } }, 200, origin);
+      }
+
       if (action === "admin-quest-create") {
         const title = String(body.title || "").trim();
         const description = String(body.description || "").trim();

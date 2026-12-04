@@ -196,7 +196,7 @@ function questsPage(){
  app.innerHTML='<div class="page-head"><div class="eyebrow">PLAYER / QUESTS</div><h1 class="page-title">クエスト</h1><p>進捗はクエスト発行後の抽選だけをアカウント単位で集計します。達成報酬は自動付与されます。</p></div><section class="card" id="questsPanel"><p>クエストを読み込んでいます…</p></section><div class="button-row"><a class="btn subtle" href="#home">ホームへ戻る</a></div>';
  const panel=$('#questsPanel'),playerSession=localStorage.getItem(AUTH_SESSION_KEY)||'';
  if(!playerSession){panel.innerHTML='<h2>ログインが必要です</h2><p>クエストの進捗確認にはプレイヤーアカウントでのログインが必要です。</p><div class="button-row"><a class="btn primary" href="#account">ログイン・アカウント</a></div>';return}
- authRequest({action:'session'},playerSession).then(()=>authRequest({action:'quest-list'},playerSession)).then(data=>{
+ authRequest({action:'session'},playerSession).then(()=>{const refreshedSession=localStorage.getItem(AUTH_SESSION_KEY)||'';if(!refreshedSession)throw new Error('ログイン情報を更新できませんでした。アカウント画面から再ログインしてください。');return authRequest({action:'quest-list'},refreshedSession)}).then(data=>{
   const quests=Array.isArray(data.quests)?data.quests:[],now=Date.now();
   const visible=quests.filter(q=>!q.has_period||((!q.starts_at||Date.parse(q.starts_at)<=now)&&(!q.ends_at||Date.parse(q.ends_at)>=now)));
   if(!visible.length){panel.innerHTML='<div class="empty">現在開催中のクエストはありません。</div>';return}

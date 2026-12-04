@@ -182,7 +182,7 @@ Deno.serve(async (req: Request) => {
       if (existing?.length) return response({ error: "admin_already_configured" }, 409, origin);
       const username = String(body.username || "").trim();
       const password = String(body.password || "");
-      if (!/^[A-Za-z0-9_-]{4,32}$/.test(username) || password.length < 16 || password.length > 128) {
+      if (!/^[A-Za-z0-9_-]{4,32}$/.test(username) || password.length < 10 || password.length > 128) {
         return response({ error: "invalid_admin_credentials" }, 400, origin);
       }
       const salt = hex(randomBytes(16));

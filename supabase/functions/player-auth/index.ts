@@ -299,6 +299,28 @@ Deno.serve(async (req: Request) => {
       })) }, 200, origin);
     }
 
+    if (action === "rescue-validate" || action === "rescue-redeem") {
+      const code = String(body.rescue_code || "");
+      if (!/^[A-Za-z0-9_-]{40,100}$/.test(code)) return response({ error: "invalid_rescue_link" }, 400, origin);
+      const codeHash = await sha256(code);
+      const rows = await db("aev_omikuji_rescue_tokens?select=id,player_id,expires_at,used_at&token_hash=eq." + codeHash + "&limit=1");
+      const row = rows?.[0];
+      if (!row || row.used_at || new Date(row.expires_at).getTime() <= Date.now()) return response({ error: "rescue_link_expired_or_used" }, 410, origin);
+      if (action === "rescue-validate") return response({ ok: true }, 200, origin);
+      const newPassword = String(body.new_password || "");
+      if (newPassword.length < 8 || newPassword.length > 128) return response({ error: "invalid_password_length" }, 400, origin);
+      const salt = hex(randomBytes(16)), hash = await passwordHash(newPassword, salt);
+      const used = await db("aev_omikuji_rescue_tokens?id=eq." + encodeURIComponent(row.id) + "&used_at=is.null&expires_at=gt." + encodeURIComponent(new Date().toISOString()), {
+        method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ used_at: new Date().toISOString() }),
+      });
+      if (!used?.length) return response({ error: "rescue_link_expired_or_used" }, 410, origin);
+      await db("aev_omikuji_players?id=eq." + encodeURIComponent(row.player_id), {
+        method: "PATCH", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ password_hash: "pbkdf2$" + ITERATIONS + "$" + salt + "$" + hash }),
+      });
+      return response({ ok: true }, 200, origin);
+    }
+
     if (action === "support-create") {
       const reportedId = String(body.reported_anonymous_id || "").trim().toUpperCase();
       const message = String(body.message || "").trim();
@@ -586,6 +608,24 @@ Deno.serve(async (req: Request) => {
         await db("aev_omikuji_quest_conditions", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(conditionRows) });
         await db("aev_omikuji_quest_rewards", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rewardRows) });
         return response({ ok: true, quest: created[0], conditions_count: conditionRows.length, rewards_count: rewardRows.length }, 201, origin);
+      }
+
+      if (action === "admin-rescue-issue") {
+        const requestId = String(body.request_id || "");
+        if (!/^[0-9a-f-]{36}$/i.test(requestId) || body.confirm_id_match !== true) return response({ error: "rescue_id_confirmation_required" }, 400, origin);
+        const requests = await db("aev_omikuji_support_requests?select=id,reported_anonymous_id&id=eq." + encodeURIComponent(requestId) + "&limit=1");
+        const ticket = requests?.[0], targetId = String(ticket?.reported_anonymous_id || "").trim().toUpperCase();
+        if (!ticket || !/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(targetId)) return response({ error: "rescue_target_id_missing" }, 400, origin);
+        const players = await db("aev_omikuji_players?select=id&player_token_hash=eq." + await sha256(targetId) + "&limit=1");
+        const playerId = players?.[0]?.id;
+        if (!playerId) return response({ error: "rescue_target_account_not_found" }, 404, origin);
+        const code = base64url(randomBytes(36)), expiresAt = new Date(Date.now() + 24*60*60*1000).toISOString();
+        await db("aev_omikuji_rescue_tokens", { method:"POST", headers:{Prefer:"return=minimal"}, body:JSON.stringify({token_hash:await sha256(code),player_id:playerId,request_id:requestId,expires_at:expiresAt,created_by:username}) });
+        const rescueUrl = ALLOWED_ORIGIN + "/AevOmikuji/#rescue/" + code;
+        const message = "【アカウント救済ページ】\n本人確認後のパスワード再設定用リンクです。\n" + rescueUrl + "\n有効期限：発行から24時間・1回限り。使用済みまたは期限切れの場合は再発行を依頼してください。";
+        await db("aev_omikuji_support_messages", { method:"POST", headers:{Prefer:"return=minimal"}, body:JSON.stringify({request_id:requestId,sender_type:"admin",message}) });
+        await db("aev_omikuji_support_requests?id=eq."+encodeURIComponent(requestId), { method:"PATCH", headers:{Prefer:"return=minimal"}, body:JSON.stringify({admin_reply:message,status:"need_more_info",replied_at:new Date().toISOString()}) });
+        return response({ok:true,expires_at:expiresAt},201,origin);
       }
 
       if (action === "admin-support-list") {

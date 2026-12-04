@@ -300,11 +300,9 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "support-create") {
-      const senderId = String(body.sender_anonymous_id || "").trim().toUpperCase();
       const reportedId = String(body.reported_anonymous_id || "").trim().toUpperCase();
       const message = String(body.message || "").trim();
-      if (!/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(senderId) ||
-          (reportedId && !/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(reportedId)) ||
+      if ((reportedId && !/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(reportedId)) ||
           message.length < 5 || message.length > 3000) {
         return response({ error: "invalid_support_request" }, 400, origin);
       }
@@ -312,7 +310,7 @@ Deno.serve(async (req: Request) => {
         method: "POST",
         headers: { Prefer: "return=representation" },
         body: JSON.stringify({
-          sender_anonymous_id: senderId,
+          sender_anonymous_id: null,
           reported_anonymous_id: reportedId || "",
           message,
           status: "pending",
@@ -330,11 +328,8 @@ Deno.serve(async (req: Request) => {
 
     if (action === "support-thread") {
       const requestId = String(body.request_id || "");
-      const senderId = String(body.sender_anonymous_id || "").trim().toUpperCase();
-      if (!/^[0-9a-f-]{36}$/i.test(requestId) || !/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(senderId)) {
-        return response({ error: "invalid_support_lookup" }, 400, origin);
-      }
-      const rows = await db("aev_omikuji_support_requests?select=id,sender_anonymous_id,reported_anonymous_id,message,status,created_at,replied_at&id=eq." + encodeURIComponent(requestId) + "&sender_anonymous_id=eq." + encodeURIComponent(senderId) + "&limit=1");
+      if (!/^[0-9a-f-]{36}$/i.test(requestId)) return response({ error: "invalid_support_lookup" }, 400, origin);
+      const rows = await db("aev_omikuji_support_requests?select=id,sender_anonymous_id,reported_anonymous_id,message,status,created_at,replied_at&id=eq." + encodeURIComponent(requestId) + "&limit=1");
       if (!rows?.length) return response({ error: "support_request_not_found" }, 404, origin);
       const messages = await db("aev_omikuji_support_messages?select=sender_type,message,created_at&request_id=eq." + encodeURIComponent(requestId) + "&order=created_at.asc&limit=100");
       return response({ ok: true, request: rows[0], messages: messages || [] }, 200, origin);
@@ -342,17 +337,14 @@ Deno.serve(async (req: Request) => {
 
     if (action === "support-additional-info") {
       const requestId = String(body.request_id || "");
-      const senderId = String(body.sender_anonymous_id || "").trim().toUpperCase();
       const message = String(body.message || "").trim();
       const reportedId = String(body.reported_anonymous_id || "").trim().toUpperCase();
       if (!/^[0-9a-f-]{36}$/i.test(requestId) ||
-          !/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(senderId) ||
           (reportedId && !/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(reportedId)) ||
           message.length < 5 || message.length > 3000) {
         return response({ error: "invalid_support_additional_info" }, 400, origin);
       }
-      const rows = await db("aev_omikuji_support_requests?select=id,status&id=eq." + encodeURIComponent(requestId) +
-        "&sender_anonymous_id=eq." + encodeURIComponent(senderId) + "&limit=1");
+      const rows = await db("aev_omikuji_support_requests?select=id,status&id=eq." + encodeURIComponent(requestId) + "&limit=1");
       if (!rows?.length) return response({ error: "support_request_not_found" }, 404, origin);
       if (rows[0].status !== "need_more_info") return response({ error: "additional_info_not_requested" }, 409, origin);
       await db("aev_omikuji_support_messages", {

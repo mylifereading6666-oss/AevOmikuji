@@ -202,7 +202,22 @@ function supportPage(){
  };
  const loadThread=async ticket=>{
   const list=$('#supportTicketList');list.innerHTML='<p class="small muted">返信を読み込んでいます…</p>';
-  try{const data=await authRequest({action:'support-thread',request_id:ticket.id,sender_anonymous_id:ticket.senderId});const req=data.request,msgs=data.messages||[];list.innerHTML='<article class="card"><p><b>受付ID：</b>'+esc(req.id)+'</p><p><b>状態：</b>'+esc(({pending:'受付済み',need_more_info:'追加情報待ち',id_mismatch:'ID不一致',resolved:'解決済み'})[req.status]||req.status)+'</p><div class="support-thread">'+msgs.map(m=>'<div class="notice"><b>'+(m.sender_type==='admin'?'管理者からの返信':'送信内容')+'</b><p>'+esc(m.message).replace(/\n/g,'<br>')+'</p><small>'+esc(m.created_at||'')+'</small></div>').join('')+'</div><button class="btn subtle" id="backSupportList">一覧へ戻る</button></article>';$('#backSupportList').onclick=renderTickets}catch(e){list.innerHTML='<div class="notice"><p>照会できませんでした。</p><p class="small">'+esc(e.message)+'</p><button class="btn subtle" id="backSupportList">一覧へ戻る</button></div>';$('#backSupportList').onclick=renderTickets}
+  try{
+   const data=await authRequest({action:'support-thread',request_id:ticket.id,sender_anonymous_id:ticket.senderId});
+   const req=data.request,msgs=data.messages||[];
+   const extraForm=req.status==='need_more_info'?'<section class="notice"><h3>追加情報を送信</h3><p>管理者から追加情報を求められています。分かる範囲で回答してください。</p><label>追加情報<textarea id="supportAdditionalMessage" rows="4" maxlength="3000" placeholder="管理者からの質問への回答を入力してください"></textarea></label><label>救済してほしいID（任意）<input id="supportAdditionalReportedId" maxlength="27" placeholder="AEV-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" value="'+esc(req.reported_anonymous_id||'')+'"></label><button class="btn primary" id="sendSupportAdditional">追加情報を送信</button><p class="small muted" id="supportAdditionalStatus"></p></section>':'';
+   list.innerHTML='<article class="card"><p><b>受付ID：</b>'+esc(req.id)+'</p><p><b>状態：</b>'+esc(({pending:'受付済み',need_more_info:'追加情報待ち',id_mismatch:'ID不一致',resolved:'解決済み'})[req.status]||req.status)+'</p><div class="support-thread">'+msgs.map(m=>'<div class="notice"><b>'+(m.sender_type==='admin'?'管理者からの返信':'送信内容')+'</b><p>'+esc(m.message).replace(/\n/g,'<br>')+'</p><small>'+esc(m.created_at||'')+'</small></div>').join('')+'</div>'+extraForm+'<button class="btn subtle" id="backSupportList">一覧へ戻る</button></article>';
+   $('#backSupportList').onclick=renderTickets;
+   const send=$('#sendSupportAdditional');
+   if(send)send.onclick=async()=>{
+    const message=$('#supportAdditionalMessage').value.trim(),reported=$('#supportAdditionalReportedId').value.trim().toUpperCase(),st=$('#supportAdditionalStatus');
+    if(message.length<5){st.textContent='追加情報を5文字以上入力してください。';return}
+    if(reported&&!validId(reported)){st.textContent='救済希望IDの形式を確認してください。';return}
+    send.disabled=true;st.textContent='送信しています…';
+    try{await authRequest({action:'support-additional-info',request_id:ticket.id,sender_anonymous_id:ticket.senderId,message,reported_anonymous_id:reported});st.textContent='追加情報を送信しました。管理者の確認をお待ちください。';await loadThread(ticket)}
+    catch(e){st.textContent=e.message;send.disabled=false}
+   };
+  }catch(e){list.innerHTML='<div class="notice"><p>照会できませんでした。</p><p class="small">'+esc(e.message)+'</p><button class="btn subtle" id="backSupportList">一覧へ戻る</button></div>';$('#backSupportList').onclick=renderTickets}
  };
  $('#supportMessage').addEventListener('input',()=>$('#supportLength').textContent=$('#supportMessage').value.length+' / 3000文字');
  $('#sendSupport').onclick=async()=>{

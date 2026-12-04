@@ -539,7 +539,7 @@ Deno.serve(async (req: Request) => {
 
       if (action === "admin-overview") {
         const [events, quests, support] = await Promise.all([
-          db("aev_omikuji_events?select=id&is_enabled=eq.true"),
+          db("aev_omikuji_events?select=id&is_enabled=eq.true&starts_at=lte." + encodeURIComponent(new Date().toISOString()) + "&ends_at=gt." + encodeURIComponent(new Date().toISOString())),
           db("aev_omikuji_quests?select=id&is_enabled=eq.true"),
           db("aev_omikuji_support_requests?select=id&status=eq.pending"),
         ]);

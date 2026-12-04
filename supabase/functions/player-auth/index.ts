@@ -197,6 +197,29 @@ Deno.serve(async (req: Request) => {
     }
 
 
+    if (action === "draw-quota") {
+      const bearer = req.headers.get("authorization") || "";
+      const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
+      const playerId = await verifyToken(token, "player");
+      if (!playerId) return response({ error: "session_expired" }, 401, origin);
+      const drawType = String(body.draw_type || "");
+      if (drawType !== "fortune" && drawType !== "lucky") {
+        return response({ error: "invalid_draw_type" }, 400, origin);
+      }
+      const consume = body.consume === true;
+      const rows = await db("rpc/aev_omikuji_player_draw_quota", {
+        method: "POST",
+        body: JSON.stringify({
+          p_player_id: playerId,
+          p_draw_type: drawType,
+          p_consume: consume,
+        }),
+      });
+      const quota = Array.isArray(rows) ? rows[0] : rows;
+      if (!quota) throw new Error("draw_quota_response_empty");
+      return response({ ok: true, quota }, 200, origin);
+    }
+
     if (action === "theme-load" || action === "theme-save") {
       const bearer = req.headers.get("authorization") || "";
       const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";

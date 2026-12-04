@@ -307,7 +307,7 @@ Deno.serve(async (req: Request) => {
           }
         }
         for (const item of rewards) {
-          if (!["extra_draw", "theme_unlock", "event_bonus"].includes(String(item.reward_type)) ||
+          if (!["extra_draw", "theme_unlock"].includes(String(item.reward_type)) ||
               !String(item.reward_code || "").trim() || String(item.reward_code).length > 100 ||
               !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 1000000) {
             return response({ error: "invalid_quest_reward" }, 400, origin);

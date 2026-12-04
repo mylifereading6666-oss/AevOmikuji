@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
-const APP_VERSION='3.13',UPDATE_KIND='小型アップデート',UPDATE_NOTE='テーマの手動保存ボタンを追加';
+const APP_VERSION='3.14',UPDATE_KIND='小型アップデート',UPDATE_NOTE='起動時の画面表示とテーマ同期を改善';
 document.addEventListener('DOMContentLoaded',()=>{const v=$('#appVersion');if(v)v.textContent='v'+APP_VERSION+'｜'+UPDATE_KIND;const f=$('#footerVersion');if(f)f.textContent='AevOmikuji v'+APP_VERSION+'｜'+UPDATE_KIND;});
 const fortunes=[['大吉','最高の追い風が吹く日。思い切った一歩が、うれしい発見につながりそう。','🌸'],['中吉','焦らず進めば良い流れに。小さな積み重ねが幸運を呼び込みます。','🌿'],['小吉','身近なところにラッキーが。いつもより周りをよく見てみて。','🦊'],['吉','いつものペースが吉。丁寧な行動が安心につながります。','🎐'],['末吉','これから運気が上向く予感。今日は準備の日にしてみよう。','🌙'],['凶','慎重さがあなたを助ける日。無理せず、落ち着いていきましょう。','🍃']];
 const fortuneLines=[
@@ -227,5 +227,14 @@ function route(){let k=(location.hash||'#home').slice(1);applyTheme();if(k==='ho
 let menu=$('#sideMenu'),back=$('#menuBackdrop'),toggle=$('#menuToggle');function closeMenu(){menu.classList.remove('open');menu.setAttribute('aria-hidden','true');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','メニューを開く');back.hidden=true;document.body.style.overflow=''}function openMenu(){menu.classList.add('open');menu.setAttribute('aria-hidden','false');toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','メニューを閉じる');back.hidden=false;document.body.style.overflow='hidden'}toggle.onclick=()=>menu.classList.contains('open')?closeMenu():openMenu();$('#menuClose').onclick=closeMenu;back.onclick=closeMenu;menu.onclick=e=>{if(e.target.closest('a'))closeMenu()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.classList.contains('open'))closeMenu()});window.addEventListener('hashchange',route);
 const themeToggle=$('#themeConsoleToggle');if(themeToggle)themeToggle.addEventListener('click',openThemeConsole);
 const startupPlayerSession=localStorage.getItem(AUTH_SESSION_KEY)||'';
-if(startupPlayerSession){app.innerHTML='<section class="card"><p>アカウントのテーマ情報を同期しています…</p></section>';authRequest({action:'session'},startupPlayerSession).then(data=>syncThemeState(startupPlayerSession,data.player?.id)).catch(e=>{if(e?.message==='ログイン期限が切れました。'){localStorage.removeItem(AUTH_SESSION_KEY);localStorage.removeItem(THEME_ACTIVE_USER_KEY);themeCloudReady=false;themeActivePlayerId=null;resetGuestThemeState()}applyTheme()}).finally(()=>route())}else route();
+// 先にページ本体を描画し、認証・テーマ同期の通信待ちで空白画面にならないようにする。
+if(startupPlayerSession){
+ const cachedPlayerId=localStorage.getItem(THEME_ACTIVE_USER_KEY)||'';
+ if(cachedPlayerId){themeActivePlayerId=cachedPlayerId;themeCloudReady=true;}
+ try{route()}catch(renderError){app.innerHTML='<section class="card"><h2>画面を表示できませんでした</h2><p>ページの読み込み中にエラーが発生しました。再読み込みしてください。</p><p class="small muted">'+esc(renderError?.message||'表示エラー')+'</p></section>';}
+ authRequest({action:'session'},startupPlayerSession).then(data=>syncThemeState(startupPlayerSession,data.player?.id)).then(()=>route()).catch(e=>{
+  if(e?.message==='ログイン期限が切れました。'){localStorage.removeItem(AUTH_SESSION_KEY);localStorage.removeItem(THEME_ACTIVE_USER_KEY);themeCloudReady=false;themeActivePlayerId=null;resetGuestThemeState();}
+  applyTheme();
+ });
+}else{try{route()}catch(renderError){app.innerHTML='<section class="card"><h2>画面を表示できませんでした</h2><p>ページの読み込み中にエラーが発生しました。再読み込みしてください。</p><p class="small muted">'+esc(renderError?.message||'表示エラー')+'</p></section>';}}
 })();

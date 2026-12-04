@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
-const APP_VERSION='3.25',UPDATE_KIND='小型アップデート',UPDATE_NOTE='問い合わせ管理の解決済み処理とアカウント救済ページ送信を修正';
+const APP_VERSION='3.26',UPDATE_KIND='小型アップデート',UPDATE_NOTE='救済チャットに再設定リンクボタンを追加';
 document.addEventListener('DOMContentLoaded',()=>{const v=$('#appVersion');if(v)v.textContent='v'+APP_VERSION+'｜'+UPDATE_KIND;const f=$('#footerVersion');if(f)f.textContent='AevOmikuji v'+APP_VERSION+'｜'+UPDATE_KIND;});
 const fortunes=[['大吉','最高の追い風が吹く日。思い切った一歩が、うれしい発見につながりそう。','🌸'],['中吉','焦らず進めば良い流れに。小さな積み重ねが幸運を呼び込みます。','🌿'],['小吉','身近なところにラッキーが。いつもより周りをよく見てみて。','🦊'],['吉','いつものペースが吉。丁寧な行動が安心につながります。','🎐'],['末吉','これから運気が上向く予感。今日は準備の日にしてみよう。','🌙'],['凶','慎重さがあなたを助ける日。無理せず、落ち着いていきましょう。','🍃']];
 const fortuneLines=[
@@ -224,7 +224,7 @@ function supportPage(){
    const data=await authRequest({action:'support-thread',request_id:ticket.id});
    const req=data.request,msgs=data.messages||[];
    const extraForm=req.status==='need_more_info'?'<section class="notice"><h3>追加情報を送信</h3><p>管理者から追加情報を求められています。分かる範囲で回答してください。</p><label>追加情報<textarea id="supportAdditionalMessage" rows="4" maxlength="3000" placeholder="管理者からの質問への回答を入力してください"></textarea></label><label>救済してほしいID（任意）<input id="supportAdditionalReportedId" maxlength="33" placeholder="AEV-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" value="'+esc(req.reported_anonymous_id||'')+'"></label><button class="btn primary" id="sendSupportAdditional">追加情報を送信</button><p class="small muted" id="supportAdditionalStatus"></p></section>':'';
-   list.innerHTML='<article class="card"><p><b>受付ID：</b>'+esc(req.id)+'</p><p><b>状態：</b>'+esc(({pending:'受付済み',need_more_info:'追加情報待ち',id_mismatch:'ID不一致',resolved:'解決済み'})[req.status]||req.status)+'</p><div class="support-thread">'+msgs.map(m=>'<div class="notice"><b>'+(m.sender_type==='admin'?'管理者からの返信':'送信内容')+'</b><p>'+esc(m.message).replace(/\n/g,'<br>')+'</p><small>'+esc(m.created_at||'')+'</small></div>').join('')+'</div>'+extraForm+'<button class="btn subtle" id="backSupportList">一覧へ戻る</button></article>';
+   list.innerHTML='<article class="card"><p><b>受付ID：</b>'+esc(req.id)+'</p><p><b>状態：</b>'+esc(({pending:'受付済み',need_more_info:'追加情報待ち',id_mismatch:'ID不一致',resolved:'解決済み'})[req.status]||req.status)+'</p><div class="support-thread">'+msgs.map(m=>'<div class="notice"><b>'+(m.sender_type==='admin'?'管理者からの返信':'送信内容')+'</b><p>'+esc(m.message).replace(/(https:\/\/mylifereading6666-oss\.github\.io\/AevOmikuji\/#rescue\/[A-Za-z0-9_-]+)/g,'<a class="btn primary" href="$1">再設定リンク</a>').replace(/\n/g,'<br>')+'</p><small>'+esc(m.created_at||'')+'</small></div>').join('')+'</div>'+extraForm+'<button class="btn subtle" id="backSupportList">一覧へ戻る</button></article>';
    $('#backSupportList').onclick=renderTickets;
    const send=$('#sendSupportAdditional');
    if(send)send.onclick=async()=>{

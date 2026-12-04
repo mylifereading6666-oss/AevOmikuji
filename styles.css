@@ -99,3 +99,25 @@ body.theme-rainbow .hero-seal{border-color:#e9d4ff;background:conic-gradient(#ff
 .test-console>.button-row{display:flex;flex-wrap:wrap;gap:9px}
 .test-console>.button-row .btn{flex:1 1 150px}
 @media(max-width:600px){.test-section>summary{padding:13px 14px;font-size:14px}.test-section-body{padding:0 12px 13px}.test-console>.button-row .btn{flex:1 1 100%}}
+
+/* v2.7: clearer player password-change flow */
+.password-change-card{margin:22px 0 12px;padding:clamp(16px,3vw,24px);border:1px solid #8b9acb55;border-radius:18px;background:linear-gradient(145deg,#18213b,#11182b);box-shadow:0 12px 30px #0003}
+.password-change-heading{display:flex;align-items:center;gap:13px;margin-bottom:16px}
+.password-change-icon{display:grid;place-items:center;flex:0 0 46px;height:46px;border-radius:14px;background:#ffffff12;font-size:23px}
+.password-change-heading h3{margin:0 0 4px;font-size:19px}
+.password-change-heading p,.password-change-steps span{margin:0;color:#b9c3dc;font-size:13px;line-height:1.65}
+.password-change-steps{display:grid;gap:10px;margin:0 0 20px;padding:14px 16px 14px 38px;border:1px solid #ffffff18;border-radius:13px;background:#080e1d88}
+.password-change-steps li{padding-left:3px;color:#e8edf9}
+.password-change-steps li::marker{color:#f0cf83;font-weight:800}
+.password-change-steps b,.password-change-steps span{display:block}
+.password-change-fields{display:grid;gap:14px}
+.password-change-fields label{display:grid;gap:7px;font-weight:700;font-size:14px}
+.password-change-fields input{box-sizing:border-box;width:100%;min-height:48px;padding:12px 14px;border:1px solid #8998bb66;border-radius:11px;background:#090f20;color:#fff;font:inherit;font-size:16px}
+.password-change-fields input:focus{outline:2px solid #9eb8ff;outline-offset:2px;border-color:#9eb8ff}
+.password-change-fields input::placeholder{color:#8792ad}
+.field-help{color:#b9c3dc;font-size:12px;font-weight:400}
+.password-change-security{margin:17px 0;padding:12px 13px;border-radius:11px;background:#0a1325;color:#c8d2e8;font-size:12px;line-height:1.7}
+.password-change-submit{width:100%;min-height:50px;font-weight:800}
+.password-change-status{min-height:1.5em;margin:12px 0 0;text-align:center;line-height:1.7}
+.account-session-actions{justify-content:flex-end}
+@media(max-width:520px){.password-change-card{padding:15px}.password-change-heading h3{font-size:17px}.password-change-steps{padding-left:34px}}

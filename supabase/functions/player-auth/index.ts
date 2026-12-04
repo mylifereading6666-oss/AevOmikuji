@@ -111,9 +111,10 @@ Deno.serve(async (req: Request) => {
   if (origin !== ALLOWED_ORIGIN) return response({ error: "origin_not_allowed" }, 403, ALLOWED_ORIGIN);
   if (req.method !== "POST") return response({ error: "method_not_allowed" }, 405);
 
+  let action = "";
   try {
     const body = await req.json();
-    const action = String(body.action || "");
+    action = String(body.action || "");
 
     if (action === "register") {
       const credentials = makeCredentials();
@@ -523,6 +524,10 @@ Deno.serve(async (req: Request) => {
 
     return response({ error: "unknown_action" }, 400, origin);
   } catch (_error) {
+    console.error("[player-auth] request failed", action, _error);
+    if (action === "admin-theme-load" || action === "admin-theme-save") {
+      return response({ error: "admin_theme_sync_failed", detail: String(_error instanceof Error ? _error.message : _error).slice(0, 240) }, 500, origin);
+    }
     return response({ error: "server_error" }, 500, origin);
   }
 });

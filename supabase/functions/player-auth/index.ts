@@ -614,7 +614,7 @@ Deno.serve(async (req: Request) => {
         const requestId = String(body.request_id || "");
         if (!/^[0-9a-f-]{36}$/i.test(requestId) || body.confirm_id_match !== true) return response({ error: "rescue_id_confirmation_required" }, 400, origin);
         const requests = await db("aev_omikuji_support_requests?select=id,reported_anonymous_id&id=eq." + encodeURIComponent(requestId) + "&limit=1");
-        const ticket = requests?.[0], targetId = String(ticket?.reported_anonymous_id || "").trim().toUpperCase();
+        const ticket = requests?.[0], targetId = String(body.reported_anonymous_id || ticket?.reported_anonymous_id || "").trim().toUpperCase();
         if (!ticket || !/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(targetId)) return response({ error: "rescue_target_id_missing" }, 400, origin);
         const players = await db("aev_omikuji_players?select=id&player_token_hash=eq." + await sha256(targetId) + "&limit=1");
         const playerId = players?.[0]?.id;

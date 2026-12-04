@@ -157,6 +157,35 @@ Deno.serve(async (req: Request) => {
       return response({ ok: true, session_token: await signToken(row.id) }, 200, origin);
     }
 
+    if (action === "change-password") {
+      const bearer = req.headers.get("authorization") || "";
+      const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : String(body.session_token || "");
+      const playerId = await verifyToken(token, "player");
+      if (!playerId) return response({ error: "session_expired" }, 401, origin);
+      const currentPassword = String(body.current_password || "");
+      const newPassword = String(body.new_password || "");
+      if (currentPassword.length < 8 || currentPassword.length > 128 || newPassword.length < 8 || newPassword.length > 128) {
+        return response({ error: "invalid_password_length" }, 400, origin);
+      }
+      const rows = await db("aev_omikuji_players?select=id,password_hash&id=eq." + encodeURIComponent(playerId) + "&limit=1");
+      const row = rows?.[0];
+      if (!row?.password_hash) return response({ error: "session_expired" }, 401, origin);
+      const [scheme, rounds, salt, storedHash] = String(row.password_hash).split("$");
+      if (scheme !== "pbkdf2" || Number(rounds) !== ITERATIONS || !salt || !storedHash) {
+        return response({ error: "account_format_error" }, 500, origin);
+      }
+      const candidate = await passwordHash(currentPassword, salt);
+      if (candidate !== storedHash) return response({ error: "current_password_incorrect" }, 401, origin);
+      const newSalt = hex(randomBytes(16));
+      const newHash = await passwordHash(newPassword, newSalt);
+      await db("aev_omikuji_players?id=eq." + encodeURIComponent(playerId), {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ password_hash: "pbkdf2$" + ITERATIONS + "$" + newSalt + "$" + newHash }),
+      });
+      return response({ ok: true }, 200, origin);
+    }
+
     if (action === "session") {
       const bearer = req.headers.get("authorization") || "";
       const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : String(body.session_token || "");

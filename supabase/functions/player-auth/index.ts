@@ -287,6 +287,70 @@ Deno.serve(async (req: Request) => {
         return response({ ok: true, quest: created[0] }, 201, origin);
       }
 
+      if (action === "admin-quest-create") {
+        const title = String(body.title || "").trim();
+        const description = String(body.description || "").trim();
+        const completionMode = String(body.completion_mode || "all");
+        const hasPeriod = body.has_period === true;
+        const isEnabled = body.is_enabled !== false;
+        const conditions = Array.isArray(body.conditions) ? body.conditions : [];
+        const rewards = Array.isArray(body.rewards) ? body.rewards : [];
+        if (!title || title.length > 100 || description.length > 3000 || !["all", "any"].includes(completionMode) || conditions.length < 1 || conditions.length > 30 || rewards.length < 1 || rewards.length > 30) {
+          return response({ error: "invalid_quest_data" }, 400, origin);
+        }
+        for (const item of conditions) {
+          if (!["draw_count", "result_count"].includes(String(item.condition_type)) ||
+              !["fortune", "lucky"].includes(String(item.target_draw)) ||
+              (item.condition_type === "result_count" && !["大吉", "中吉", "小吉", "吉", "末吉", "凶", "大当たり", "当たり", "ハズレ"].includes(String(item.target_result))) ||
+              !Number.isInteger(item.required_count) || item.required_count < 1 || item.required_count > 1000000) {
+            return response({ error: "invalid_quest_condition" }, 400, origin);
+          }
+        }
+        for (const item of rewards) {
+          if (!["extra_draw", "theme_unlock", "event_bonus"].includes(String(item.reward_type)) ||
+              !String(item.reward_code || "").trim() || String(item.reward_code).length > 100 ||
+              !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 1000000) {
+            return response({ error: "invalid_quest_reward" }, 400, origin);
+          }
+        }
+        let startsAt: string | null = null;
+        let endsAt: string | null = null;
+        if (hasPeriod) {
+          const start = Date.parse(String(body.starts_at || ""));
+          const end = Date.parse(String(body.ends_at || ""));
+          if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return response({ error: "invalid_quest_period" }, 400, origin);
+          startsAt = new Date(start).toISOString();
+          endsAt = new Date(end).toISOString();
+        }
+        const created = await db("aev_omikuji_quests?select=id,title,description,completion_mode,has_period,starts_at,ends_at,is_enabled,created_at", {
+          method: "POST",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ title, description, completion_mode: completionMode, has_period: hasPeriod, starts_at: startsAt, ends_at: endsAt, is_enabled: isEnabled }),
+        });
+        const questId = created?.[0]?.id;
+        if (!questId) throw new Error("quest_creation_failed");
+        const conditionRows = conditions.map((item: Record<string, unknown>, index: number) => ({
+          quest_id: questId,
+          condition_type: item.condition_type,
+          target_draw: item.target_draw,
+          target_result: item.target_result || null,
+          required_count: item.required_count,
+          condition_settings: { draw_type: item.target_draw, result: item.target_result || null },
+          sort_order: index,
+        }));
+        const rewardRows = rewards.map((item: Record<string, unknown>) => ({
+          quest_id: questId,
+          reward_type: item.reward_type,
+          reward_code: String(item.reward_code).trim(),
+          reward_name: String(item.reward_code).trim(),
+          quantity: item.quantity,
+          reward_settings: {},
+        }));
+        await db("aev_omikuji_quest_conditions", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(conditionRows) });
+        await db("aev_omikuji_quest_rewards", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rewardRows) });
+        return response({ ok: true, quest: created[0], conditions_count: conditionRows.length, rewards_count: rewardRows.length }, 201, origin);
+      }
+
       if (action === "admin-support-list") {
         const rows = await db("aev_omikuji_support_requests?select=id,sender_anonymous_id,reported_anonymous_id,message,status,admin_reply,id_checked_by_admin,id_match_confirmed,created_at,replied_at&order=created_at.desc&limit=100");
         return response({ ok: true, requests: rows || [] }, 200, origin);

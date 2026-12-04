@@ -168,6 +168,53 @@ Deno.serve(async (req: Request) => {
     }
 
 
+    if (action === "theme-load" || action === "theme-save") {
+      const bearer = req.headers.get("authorization") || "";
+      const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
+      const playerId = await verifyToken(token, "player");
+      if (!playerId) return response({ error: "session_expired" }, 401, origin);
+      const allowedThemes = new Set([
+        "default",
+        "spring-sunny", "spring-cloudy", "spring-rainy", "spring-snowy", "spring-thunder",
+        "summer-sunny", "summer-cloudy", "summer-rainy", "summer-snowy", "summer-thunder",
+        "autumn-sunny", "autumn-cloudy", "autumn-rainy", "autumn-snowy", "autumn-thunder",
+        "winter-sunny", "winter-cloudy", "winter-rainy", "winter-snowy", "winter-thunder",
+        "golden", "rainbow",
+      ]);
+      if (action === "theme-load") {
+        const rows = await db("aev_omikuji_player_theme_settings?select=unlocked_themes,active_theme&player_id=eq." + encodeURIComponent(playerId) + "&limit=1");
+        const row = rows?.[0];
+        return response({
+          ok: true,
+          has_saved: Boolean(row),
+          themes: row ? {
+            unlocked: Array.isArray(row.unlocked_themes) ? row.unlocked_themes : ["default"],
+            active: typeof row.active_theme === "string" ? row.active_theme : "default",
+          } : { unlocked: ["default"], active: "default" },
+        }, 200, origin);
+      }
+      const incoming = body.themes && typeof body.themes === "object" ? body.themes : {};
+      const requested = Array.isArray(incoming.unlocked) ? incoming.unlocked : ["default"];
+      if (requested.length > 23 || requested.some((id: unknown) => typeof id !== "string" || !allowedThemes.has(id))) {
+        return response({ error: "invalid_theme_data" }, 400, origin);
+      }
+      const existing = await db("aev_omikuji_player_theme_settings?select=unlocked_themes&player_id=eq." + encodeURIComponent(playerId) + "&limit=1");
+      const merged = [...new Set(["default", ...(existing?.[0]?.unlocked_themes || []), ...requested])].filter((id) => allowedThemes.has(id));
+      const requestedActive = typeof incoming.active === "string" && allowedThemes.has(incoming.active) ? incoming.active : "default";
+      const active = merged.includes(requestedActive) ? requestedActive : "default";
+      await db("aev_omikuji_player_theme_settings?on_conflict=player_id", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({
+          player_id: playerId,
+          unlocked_themes: merged,
+          active_theme: active,
+          updated_at: new Date().toISOString(),
+        }),
+      });
+      return response({ ok: true, themes: { unlocked: merged, active } }, 200, origin);
+    }
+
     if (action === "admin-status") {
       const rows = await db("aev_omikuji_admins?select=username&limit=1");
       return response({ ok: true, configured: Boolean(rows?.length) }, 200, origin);

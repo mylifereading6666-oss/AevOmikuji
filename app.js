@@ -1,6 +1,25 @@
 (()=>{'use strict';
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
 const APP_VERSION='3.39',UPDATE_KIND='機能追加',UPDATE_NOTE='既存アカウントの末尾検索移行・全体検索に対応';
+// メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
+function setMenuOpen(open){
+ const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');
+ if(!menuElement||!backdropElement||!toggleElement)return;
+ menuElement.classList.toggle('open',open);
+ menuElement.setAttribute('aria-hidden',String(!open));
+ toggleElement.setAttribute('aria-expanded',String(open));
+ toggleElement.setAttribute('aria-label',open?'メニューを閉じる':'メニューを開く');
+ backdropElement.hidden=!open;
+ document.body.style.overflow=open?'hidden':'';
+}
+document.addEventListener('click',event=>{
+ const target=event.target instanceof Element?event.target:null;
+ if(!target)return;
+ if(target.closest('#menuToggle')){event.preventDefault();const m=$('#sideMenu');setMenuOpen(!m?.classList.contains('open'));return;}
+ if(target.closest('#menuClose')||target.closest('#menuBackdrop')||target.closest('#sideMenu a')){setMenuOpen(false);}
+});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')setMenuOpen(false);});
+
 document.addEventListener('DOMContentLoaded',()=>{const v=$('#appVersion');if(v)v.textContent='v'+APP_VERSION+'｜'+UPDATE_KIND;const f=$('#footerVersion');if(f)f.textContent='AevOmikuji v'+APP_VERSION+'｜'+UPDATE_KIND;});
 const fortunes=[['大吉','最高の追い風が吹く日。思い切った一歩が、うれしい発見につながりそう。','🌸'],['中吉','焦らず進めば良い流れに。小さな積み重ねが幸運を呼び込みます。','🌿'],['小吉','身近なところにラッキーが。いつもより周りをよく見てみて。','🦊'],['吉','いつものペースが吉。丁寧な行動が安心につながります。','🎐'],['末吉','これから運気が上向く予感。今日は準備の日にしてみよう。','🌙'],['凶','慎重さがあなたを助ける日。無理せず、落ち着いていきましょう。','🍃']];
 const fortuneLines=[
@@ -459,7 +478,7 @@ function adminDrawGrantsPage(){
 }
 function eventsInfoPage(){app.innerHTML='<div class="page-head"><div class="eyebrow">EVENT SCHEDULE</div><h1 class="page-title">確率アップイベント情報</h1><p>開催予定・開催中のイベントと、対象結果や開催期間を確認できます。</p></div><section class="card" id="publicEventList"><p class="muted">イベント情報を読み込んでいます…</p></section><div class="button-row"><a class="btn subtle" href="#home">ホームへ戻る</a></div>';const panel=$('#publicEventList');fetch(AUTH_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'event-list'})}).then(res=>res.json().then(data=>({ok:res.ok,data}))).then(({ok,data})=>{if(!ok)throw new Error(data.error||'event_load_failed');const rows=Array.isArray(data.events)?data.events:[],now=Date.now();if(!rows.length){panel.innerHTML='<h2>現在、公開中のイベントはありません</h2><p class="small muted">開催予定または開催中のイベントが登録されると、ここに表示されます。</p>';return}panel.innerHTML='<div class="eyebrow">PUBLIC EVENTS</div><h2>イベント一覧</h2>'+rows.map(e=>{const start=Date.parse(e.starts_at),end=Date.parse(e.ends_at),live=start<=now&&end>now,targets=Array.isArray(e.target_results)&&e.target_results.length?e.target_results:[e.target_result].filter(Boolean),excluded=Array.isArray(e.excluded_results)?e.excluded_results:[],effective=targets.filter(x=>!excluded.includes(x));return '<article class="event-live-item"><div class="section-heading"><h3>'+esc(e.title)+'</h3><span class="pill">'+(live?'開催中':'開催予定')+'</span></div>'+(e.description?'<p>'+esc(e.description)+'</p>':'')+'<p><b>対象：</b>'+(e.draw_type==='fortune'?'運勢おみくじ':'ギフト当たりくじ')+'</p><p><b>確率アップ対象：</b>'+esc(effective.join('・'))+'</p><p><b>倍率：</b>'+Number(e.multiplier)+'倍</p><p class="small muted"><b>開始：</b>'+esc(new Date(e.starts_at).toLocaleString('ja-JP'))+'<br><b>終了：</b>'+esc(new Date(e.ends_at).toLocaleString('ja-JP'))+'</p></article>'}).join('')+'<p class="small muted">※開催予定のイベントは開始日時になると自動的に開催中へ切り替わります。停止中・終了済みのイベントは表示されません。</p>'}).catch(()=>{panel.innerHTML='<h2>イベント情報を読み込めませんでした</h2><p class="small muted">通信状態を確認して、ページを再読み込みしてください。</p>'})}
 function route(){let k=(location.hash||'#home').slice(1);applyTheme();if(k==='home'||!k)home();else if(k==='fortune'||k==='lucky')drawPage(k);else if(k==='account')accountPage();else if(k==='quests')questsPage();else if(k==='events')eventsInfoPage();else if(k==='support')supportPage();else if(k.startsWith('rescue/'))rescuePage();else if(k==='admin')adminPage();else if(k==='admin-test-console')adminTestConsolePage();else if(k==='admin-draw-grants')adminDrawGrantsPage();else if(k==='admin-quest-create')adminQuestCreatePage();else if(k==='admin-events')adminEventsPage();else if(k==='admin-quests')adminQuestsPage();else if(k==='admin-resolved-support')adminResolvedSupportPage();else if(k==='fortune-history')historyPage('fortune');else if(k==='lucky-history')historyPage('lucky');else if(docs[k])docPage(k);else{location.hash='#home';return}window.scrollTo(0,0)}
-let menu=$('#sideMenu'),back=$('#menuBackdrop'),toggle=$('#menuToggle');function closeMenu(){menu.classList.remove('open');menu.setAttribute('aria-hidden','true');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','メニューを開く');back.hidden=true;document.body.style.overflow=''}function openMenu(){menu.classList.add('open');menu.setAttribute('aria-hidden','false');toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label','メニューを閉じる');back.hidden=false;document.body.style.overflow='hidden'}toggle.onclick=()=>menu.classList.contains('open')?closeMenu():openMenu();$('#menuClose').onclick=closeMenu;back.onclick=closeMenu;menu.onclick=e=>{if(e.target.closest('a'))closeMenu()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.classList.contains('open'))closeMenu()});window.addEventListener('hashchange',route);
+window.addEventListener('hashchange',route);
 const themeToggle=$('#themeConsoleToggle');if(themeToggle)themeToggle.addEventListener('click',openThemeConsole);
 const startupAdminSession=localStorage.getItem(ADMIN_SESSION_KEY)||'';
 const startupPlayerSession=localStorage.getItem(AUTH_SESSION_KEY)||'';

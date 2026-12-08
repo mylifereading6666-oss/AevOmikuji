@@ -139,6 +139,7 @@ Deno.serve(async (req: Request) => {
         headers: { Prefer: "return=representation" },
         body: JSON.stringify({
           player_token_hash: idHash,
+          anonymous_id_suffix: credentials.id.replace(/-/g, "").slice(-6),
           password_hash: "pbkdf2$" + ITERATIONS + "$" + salt + "$" + hash,
         }),
       });
@@ -569,7 +570,7 @@ Deno.serve(async (req: Request) => {
       }
 
       if (action === "admin-player-list") {
-        const players = await db("aev_omikuji_players?select=id,created_at&order=created_at.asc&limit=5000");
+        const players = await db("aev_omikuji_players?select=id,created_at,anonymous_id_suffix&order=created_at.asc&limit=5000");
         return response({ ok: true, players: players || [] }, 200, origin);
       }
 
@@ -583,6 +584,15 @@ Deno.serve(async (req: Request) => {
         const player = players?.[0];
         if (!player) return response({ error: "player_not_found" }, 404, origin);
         return response({ ok: true, player }, 200, origin);
+      }
+
+      if (action === "admin-find-player-by-anonymous-id-suffix") {
+        const suffix = String(body.suffix || "").trim().toUpperCase();
+        if (!/^[0-9A-F]{6}$/.test(suffix)) {
+          return response({ error: "invalid_anonymous_id_suffix" }, 400, origin);
+        }
+        const players = await db("aev_omikuji_players?select=id,created_at,anonymous_id_suffix&anonymous_id_suffix=eq." + encodeURIComponent(suffix) + "&limit=5000");
+        return response({ ok: true, players: players || [] }, 200, origin);
       }
 
       if (action === "admin-grant-draws") {

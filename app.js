@@ -448,7 +448,7 @@ function adminDrawGrantsPage(){
    button.disabled=true;status.textContent='配布しています…';
    try{
     const result=await adminRequest({action:'admin-grant-draws',target_player_id:target==='all'?'all':playerId,draw_type:type,quantity,note},token);
-    status.textContent=(result.results||[]).map(x=>(x.draw_type==='fortune'?'運勢': 'ギフト')+'：'+x.recipient_count+'人に'+x.quantity_each+'回ずつ配布').join(' ／ ')+'。配布が完了しました。';
+    status.textContent=(result.results||[]).map(x=>(x.draw_type==='fortune'?'運勢': 'ギフト')+'：'+x.recipient_count+'人に'+quantity+'回ずつ配布').join(' ／ ')+'。配布が完了しました。';
    }catch(e){status.textContent='配布に失敗しました：'+e.message}
    finally{button.disabled=false}
   };

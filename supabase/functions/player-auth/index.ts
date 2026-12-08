@@ -597,7 +597,7 @@ Deno.serve(async (req: Request) => {
             }),
           });
           const result = Array.isArray(rows) ? rows[0] : rows;
-          results.push({ draw_type: type, recipient_count: Number(result?.recipient_count) || 0, granted_count: Number(result?.granted_count) || 0 });
+          results.push({ draw_type: type, recipient_count: Number(result?.recipient_count) || 0, granted_count: Number(result?.granted_count) || 0, quantity_each: quantity });
         }
         return response({ ok: true, results }, 200, origin);
       }

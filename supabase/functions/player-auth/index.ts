@@ -169,6 +169,14 @@ Deno.serve(async (req: Request) => {
       }
       const candidate = await passwordHash(password, salt);
       if (candidate !== storedHash) return response({ error: "invalid_credentials" }, 401, origin);
+      // The full AEV ID has just been verified against its stored hash.
+      // Persist only its normalized six-character suffix for future suffix searches.
+      const suffix = id.replace(/-/g, "").slice(-6);
+      await db("aev_omikuji_players?id=eq." + encodeURIComponent(row.id) + "&anonymous_id_suffix=is.null", {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ anonymous_id_suffix: suffix }),
+      });
       return response({ ok: true, session_token: await signToken(row.id) }, 200, origin);
     }
 

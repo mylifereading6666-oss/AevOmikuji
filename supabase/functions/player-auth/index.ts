@@ -417,7 +417,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "event-list") {
       const now = new Date().toISOString();
-      const events = await db("aev_omikuji_events?select=id,title,description,draw_type,target_result,target_results,excluded_results,multiplier,starts_at,ends_at&is_enabled=eq.true&starts_at=lte." + encodeURIComponent(now) + "&ends_at=gt." + encodeURIComponent(now) + "&order=ends_at.asc&limit=30");
+      const events = await db("aev_omikuji_events?select=id,title,description,draw_type,target_result,target_results,excluded_results,multiplier,starts_at,ends_at&is_enabled=eq.true&ends_at=gt." + encodeURIComponent(now) + "&order=starts_at.asc&limit=30");
       return response({ ok: true, events: events || [] }, 200, origin);
     }
 

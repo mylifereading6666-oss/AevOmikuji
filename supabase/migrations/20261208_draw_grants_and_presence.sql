@@ -87,7 +87,7 @@ CREATE OR REPLACE FUNCTION public.aev_omikuji_admin_grant_draws(
   p_note text DEFAULT '',
   p_granted_by text DEFAULT 'admin'
 )
-RETURNS TABLE(recipient_count integer, granted_count integer)
+RETURNS TABLE(recipient_count integer, granted_count bigint)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
@@ -118,7 +118,7 @@ BEGIN
     END IF;
   END IF;
 
-  RETURN QUERY SELECT v_recipients, v_recipients * p_quantity;
+  RETURN QUERY SELECT v_recipients, v_recipients::bigint * p_quantity::bigint;
 END;
 $function$;
 

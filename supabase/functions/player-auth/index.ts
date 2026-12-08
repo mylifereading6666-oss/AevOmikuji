@@ -573,6 +573,18 @@ Deno.serve(async (req: Request) => {
         return response({ ok: true, players: players || [] }, 200, origin);
       }
 
+      if (action === "admin-find-player-by-anonymous-id") {
+        const anonymousId = String(body.anonymous_id || "").trim().toUpperCase();
+        if (!/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(anonymousId)) {
+          return response({ error: "invalid_anonymous_id" }, 400, origin);
+        }
+        const idHash = await sha256(anonymousId);
+        const players = await db("aev_omikuji_players?select=id,created_at&player_token_hash=eq." + encodeURIComponent(idHash) + "&limit=1");
+        const player = players?.[0];
+        if (!player) return response({ error: "player_not_found" }, 404, origin);
+        return response({ ok: true, player }, 200, origin);
+      }
+
       if (action === "admin-grant-draws") {
         const targetId = body.target_player_id === "all" ? null : String(body.target_player_id || "");
         const drawType = String(body.draw_type || "");

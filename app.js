@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
-const APP_VERSION='3.39',UPDATE_KIND='機能追加',UPDATE_NOTE='既存アカウントの末尾検索移行・全体検索に対応';
+const APP_VERSION='3.41',UPDATE_KIND='機能追加',UPDATE_NOTE='既存アカウントの末尾検索移行・全体検索に対応';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
  const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');

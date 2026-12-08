@@ -171,6 +171,26 @@ Deno.serve(async (req: Request) => {
       return response({ ok: true, session_token: await signToken(row.id) }, 200, origin);
     }
 
+    if (action === "public-stats") {
+      const rows = await db("rpc/aev_omikuji_public_stats", { method: "POST", body: JSON.stringify({}) });
+      const stats = Array.isArray(rows) ? rows[0] : rows;
+      if (!stats) throw new Error("public_stats_empty");
+      return response({ ok: true, registered_count: Number(stats.registered_count) || 0, online_count: Number(stats.online_count) || 0 }, 200, origin);
+    }
+
+    if (action === "presence-heartbeat") {
+      const bearer = req.headers.get("authorization") || "";
+      const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
+      const playerId = await verifyToken(token, "player");
+      if (!playerId) return response({ error: "session_expired" }, 401, origin);
+      await db("aev_omikuji_player_presence?on_conflict=player_id", {
+        method: "POST",
+        headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+        body: JSON.stringify({ player_id: playerId, last_seen_at: new Date().toISOString() }),
+      });
+      return response({ ok: true }, 200, origin);
+    }
+
     if (action === "change-password") {
       const bearer = req.headers.get("authorization") || "";
       const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : String(body.session_token || "");
@@ -221,16 +241,27 @@ Deno.serve(async (req: Request) => {
         return response({ error: "invalid_draw_type" }, 400, origin);
       }
       const consume = body.consume === true;
-      const rows = await db("rpc/aev_omikuji_player_draw_quota", {
+      const baseRows = await db("rpc/aev_omikuji_player_draw_quota", {
         method: "POST",
-        body: JSON.stringify({
-          p_player_id: playerId,
-          p_draw_type: drawType,
-          p_consume: consume,
-        }),
+        body: JSON.stringify({ p_player_id: playerId, p_draw_type: drawType, p_consume: consume }),
       });
-      const quota = Array.isArray(rows) ? rows[0] : rows;
-      if (!quota) throw new Error("draw_quota_response_empty");
+      const base = Array.isArray(baseRows) ? baseRows[0] : baseRows;
+      if (!base) throw new Error("draw_quota_response_empty");
+      const bonusRows = await db("rpc/aev_omikuji_player_bonus_draw_quota", {
+        method: "POST",
+        body: JSON.stringify({ p_player_id: playerId, p_draw_type: drawType, p_consume: consume && !base.allowed }),
+      });
+      const bonus = Array.isArray(bonusRows) ? bonusRows[0] : bonusRows;
+      if (!bonus) throw new Error("bonus_draw_quota_response_empty");
+      const remaining = Math.max(0, Number(base.remaining_count) || 0) + Math.max(0, Number(bonus.remaining_count) || 0);
+      const quota = {
+        ...base,
+        allowed: Boolean(base.allowed || bonus.allowed),
+        remaining_count: remaining,
+        bonus_remaining_count: Math.max(0, Number(bonus.remaining_count) || 0),
+        bonus_granted_count: Math.max(0, Number(bonus.granted_count) || 0),
+        bonus_used_count: Math.max(0, Number(bonus.used_count) || 0),
+      };
       return response({ ok: true, quota }, 200, origin);
     }
 
@@ -537,6 +568,40 @@ Deno.serve(async (req: Request) => {
         return response({ ok: true, themes: { unlocked: merged, active } }, 200, origin);
       }
 
+      if (action === "admin-player-list") {
+        const players = await db("aev_omikuji_players?select=id,created_at&order=created_at.asc&limit=5000");
+        return response({ ok: true, players: players || [] }, 200, origin);
+      }
+
+      if (action === "admin-grant-draws") {
+        const targetId = body.target_player_id === "all" ? null : String(body.target_player_id || "");
+        const drawType = String(body.draw_type || "");
+        const quantity = Number(body.quantity);
+        const note = String(body.note || "").trim().slice(0, 200);
+        if ((targetId !== null && !/^[0-9a-f-]{36}$/i.test(targetId)) ||
+            !["fortune", "lucky", "both"].includes(drawType) ||
+            !Number.isInteger(quantity) || quantity < 1 || quantity > 100000) {
+          return response({ error: "invalid_draw_grant" }, 400, origin);
+        }
+        const types = drawType === "both" ? ["fortune", "lucky"] : [drawType];
+        const results = [];
+        for (const type of types) {
+          const rows = await db("rpc/aev_omikuji_admin_grant_draws", {
+            method: "POST",
+            body: JSON.stringify({
+              p_player_id: targetId,
+              p_draw_type: type,
+              p_quantity: quantity,
+              p_note: note,
+              p_granted_by: adminUsername,
+            }),
+          });
+          const result = Array.isArray(rows) ? rows[0] : rows;
+          results.push({ draw_type: type, recipient_count: Number(result?.recipient_count) || 0, granted_count: Number(result?.granted_count) || 0 });
+        }
+        return response({ ok: true, results }, 200, origin);
+      }
+
       if (action === "admin-overview") {
         const [events, quests, support] = await Promise.all([
           db("aev_omikuji_events?select=id&is_enabled=eq.true&starts_at=lte." + encodeURIComponent(new Date().toISOString()) + "&ends_at=gt." + encodeURIComponent(new Date().toISOString())),
@@ -760,7 +825,8 @@ Deno.serve(async (req: Request) => {
   } catch (_error) {
     console.error("[player-auth] request failed", action, _error);
     const detail = String(_error instanceof Error ? _error.message : _error).slice(0, 240);
-    if (action === "draw-quota") return response({ error: "draw_quota_failed", detail }, 500, origin);
+    if (action === "draw-quota" || action === "public-stats" || action === "presence-heartbeat") return response({ error: "player_stats_or_quota_failed", detail }, 500, origin);
+    if (action === "admin-player-list" || action === "admin-grant-draws") return response({ error: "admin_draw_grant_failed", detail }, 500, origin);
     if (action === "quest-list") return response({ error: "quest_list_failed", detail }, 500, origin);
     if (action === "quest-record-draw") return response({ error: "quest_record_draw_failed", detail }, 500, origin);
     if (action === "admin-quest-list") return response({ error: "admin_quest_list_failed", detail }, 500, origin);

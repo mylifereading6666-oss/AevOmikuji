@@ -335,7 +335,7 @@ function drawPage(t){
    const data=await authRequest({action:'draw-quota',draw_type:t,consume:false},session);
    quota=data.quota||data;
    const left=Number(quota.remaining_count)||0;
-   status.textContent=left>0?'残り '+left+'回 ／ 本日の抽選（アカウント同期）':'本日の抽選回数を使い切りました';
+   const bonusLeft=Number(quota.bonus_remaining_count)||0;status.textContent=left>0?'残り '+left+'回 ／ 本日の抽選（アカウント同期）'+(bonusLeft?'・配布分 '+bonusLeft+'回含む':''):'本日の抽選回数を使い切りました';
    b.disabled=left<=0;b.textContent=left>0?'おみくじを引く':'本日の抽選回数終了';
   }catch(e){status.textContent=e.message||'抽選回数を確認できません。';b.disabled=true;b.textContent='再読み込みしてください';}
   quotaBusy=false;
@@ -387,7 +387,7 @@ function drawPage(t){
   playResultSound(t,r.result);panel.classList.add('draw-complete');
   let left=signedIn?Number(quotaResult.remaining_count)||0:dailyRemaining(t);
   b.disabled=!r.test&&left<=0;b.textContent=left>0?'もう一度引く（残り'+left+'回）':'本日の抽選回数終了';
-  status.textContent='抽選しました：'+r.timestamp+' JST'+(r.test?'':' ／ 残り '+left+'回')+(r.themeReward?'　🎉 テーマ獲得！ '+(themeDefs.find(x=>x.id===r.themeReward)?.name||'')+' '+(themeDefs.find(x=>x.id===r.themeReward)?.emoji||''):'')+(questRecordError?' ／ クエスト記録エラー：'+questRecordError:'');
+  status.textContent='抽選しました：'+r.timestamp+' JST'+(r.test?'':' ／ 残り '+left+'回'+((Number(quotaResult?.bonus_remaining_count)||0)?'（配布分 '+Number(quotaResult.bonus_remaining_count)+'回）':''))+(r.themeReward?'　🎉 テーマ獲得！ '+(themeDefs.find(x=>x.id===r.themeReward)?.name||'')+' '+(themeDefs.find(x=>x.id===r.themeReward)?.emoji||''):'')+(questRecordError?' ／ クエスト記録エラー：'+questRecordError:'');
   $('#resultPanel').innerHTML=resultHtml(r);$('#resultPanel').classList.add('show');wire(r);
  };
  if(old)wire(old);

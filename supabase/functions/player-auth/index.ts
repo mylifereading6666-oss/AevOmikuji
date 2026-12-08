@@ -586,11 +586,11 @@ Deno.serve(async (req: Request) => {
       }
 
       if (action === "admin-grant-draws") {
-        const targetId = body.target_player_id === "all" ? null : String(body.target_player_id || "");
+        const targetIds = body.target_player_ids === "all" ? null : Array.isArray(body.target_player_ids) ? [...new Set(body.target_player_ids.map((id: unknown) => String(id)))] : body.target_player_id === "all" ? null : body.target_player_id ? [String(body.target_player_id)] : [];
         const drawType = String(body.draw_type || "");
         const quantity = Number(body.quantity);
         const note = String(body.note || "").trim().slice(0, 200);
-        if ((targetId !== null && !/^[0-9a-f-]{36}$/i.test(targetId)) ||
+        if ((targetIds !== null && (!targetIds.length || targetIds.length > 5000 || targetIds.some((id: string) => !/^[0-9a-f-]{36}$/i.test(id)))) ||
             !["fortune", "lucky", "both"].includes(drawType) ||
             !Number.isInteger(quantity) || quantity < 1 || quantity > 100000) {
           return response({ error: "invalid_draw_grant" }, 400, origin);
@@ -598,18 +598,22 @@ Deno.serve(async (req: Request) => {
         const types = drawType === "both" ? ["fortune", "lucky"] : [drawType];
         const results = [];
         for (const type of types) {
-          const rows = await db("rpc/aev_omikuji_admin_grant_draws", {
-            method: "POST",
-            body: JSON.stringify({
-              p_player_id: targetId,
-              p_draw_type: type,
-              p_quantity: quantity,
-              p_note: note,
-              p_granted_by: adminUsername,
-            }),
-          });
-          const result = Array.isArray(rows) ? rows[0] : rows;
-          results.push({ draw_type: type, recipient_count: Number(result?.recipient_count) || 0, granted_count: Number(result?.granted_count) || 0, quantity_each: quantity });
+          let recipientCount = 0;
+          let grantedCount = 0;
+          if (targetIds === null) {
+            const rows = await db("rpc/aev_omikuji_admin_grant_draws", { method: "POST", body: JSON.stringify({ p_player_id: null, p_draw_type: type, p_quantity: quantity, p_note: note, p_granted_by: adminUsername }) });
+            const result = Array.isArray(rows) ? rows[0] : rows;
+            recipientCount = Number(result?.recipient_count) || 0;
+            grantedCount = Number(result?.granted_count) || 0;
+          } else {
+            for (const playerId of targetIds) {
+              const rows = await db("rpc/aev_omikuji_admin_grant_draws", { method: "POST", body: JSON.stringify({ p_player_id: playerId, p_draw_type: type, p_quantity: quantity, p_note: note, p_granted_by: adminUsername }) });
+              const result = Array.isArray(rows) ? rows[0] : rows;
+              recipientCount += Number(result?.recipient_count) || 0;
+              grantedCount += Number(result?.granted_count) || 0;
+            }
+          }
+          results.push({ draw_type: type, recipient_count: recipientCount, granted_count: grantedCount, quantity_each: quantity });
         }
         return response({ ok: true, results }, 200, origin);
       }

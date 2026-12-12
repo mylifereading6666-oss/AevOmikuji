@@ -1,0 +1,4 @@
+-- This migration is applied to Supabase. Keep this repository copy aligned with the deployed database.
+-- Explicit rarity-level odds: normal 70%, rare 20%, super rare 7%, epic 2.5%, legendary 0.5%.
+-- Rarity pools are selected first; if a rarity is fully collected, its weight is redistributed.
+-- The migration also adds a service-role-only RPC for admin self-granting all enabled accessories.

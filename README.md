@@ -1,8 +1,13 @@
 # AevOmikuji
 
-> Latest release: **v4.0.19** (2026-12-12) — independent version checking and login-preserving update methods.
+> Latest release: **v4.0.20** (2026-12-12) — startup now always fetches the published version from Supabase.
 
-## Current release — v4.0.19（2026-12-12）
+## Current release — v4.0.20（2026-12-12）
+- 起動時に `checkPublishedAevVersion()` を必ず実行するよう修正。以前はブラウザー設定変更時の処理内からしか呼ばれておらず、通常起動では「Supabase公開最新版：取得中…」のまま止まる不具合がありました。
+- Supabaseの `aev_app_updates` から `app_id=aevomikuji` の公開行を取得し、端末側の `APP_VERSION` と比較します。取得完了・失敗のどちらでも画面を更新します。
+- AevOmikuji専用の更新判定と、ログイン状態を維持する2種類の更新方法（キャッシュ回避／AevOmikuji専用キャッシュ削除）は継続します。
+
+## Previous release — v4.0.19（2026-12-12）
 - AevOmikuji自身の `app_id=aevomikuji` 公開バージョンだけをSupabaseからキャッシュなしで取得し、端末で読み込まれた `APP_VERSION` と比較します。
 - 更新案内にはSupabase公開最新版と、この端末で読み込まれたバージョンをそれぞれ表示します。
 - 更新方法は「キャッシュを回避して再読み込み」「AevOmikuji専用キャッシュを削除して再読み込み」の2種類です。

@@ -1,11 +1,16 @@
 # AevOmikuji
 
-> Latest release: **v4.0.6** (2026-12-12) — fixed update reload cache-busting and live version labels.
+> Latest release: **v4.0.8** (2026-12-12) — accessory grants now target the currently signed-in AevOmikuji account; removed the separate game-account linking flow.
 
-## Current release — v4.0.6（2026-12-12）
+## Current release — v4.0.8（2026-12-12）
+- 管理者の全アクセサリー付与先を、別のゲーム用アカウント連携ではなく、現在ログイン中のAevOmikujiアカウントに変更。
+- 初回連携案内・匿名ID・パスワードの再入力を廃止。管理者認証とプレイヤーアカウント認証をサーバー側で別々に検証。
+- 互換IDを`2026.12.12.19`へ更新。
+
+## Previous release — v4.0.6（2026-12-12）
 - 「最新版を読み込む」「キャッシュを使用しない再読み込み」で更新時刻をJavaScript・CSSのURLにも反映し、古いファイルの再利用を防止。
 - 起動後にヘッダー・フッターのバージョンを実行中のAPP_VERSIONから同期し、HTMLに残った古い4.0.0表示を解消。
-- 互換IDを`2026.12.12.17`へ更新。
+- 互換IDを`2026.12.12.17`へ更新.
 
 ## Previous release — v4.0.4（2026-12-12）
 - RAINBOW CLIMBERSと共通バージョンをv4.0.4、互換IDを`2026.12.12.15`へ更新。

@@ -27,3 +27,5 @@ revoke all on public.rainbow_climbers_support_requests from public, anon, authen
 revoke all on public.rainbow_climbers_support_messages from public, anon, authenticated;
 grant all on public.rainbow_climbers_support_requests to service_role;
 grant all on public.rainbow_climbers_support_messages to service_role;
+alter table public.rainbow_climbers_support_requests alter column actor_key drop not null;
+alter table public.rainbow_climbers_support_requests add column if not exists access_key_hash text;

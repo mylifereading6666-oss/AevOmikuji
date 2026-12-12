@@ -22,14 +22,14 @@ async function checkGameCompatibility(){
   if(!own||!peer)throw new Error('Supabaseに公開中の更新情報がありません');
   latestAppUpdate=own;
   latestAppVersion=String(own.version||'');
-  if(!/^\d+\.\d+\.\d+$/.test(latestAppVersion))throw new Error('AevOmikujiの公開バージョン形式が正しくありません');
+  if(!/^\d+\.\d+(?:\.\d+)?$/.test(latestAppVersion))throw new Error('AevOmikujiの公開バージョン形式が正しくありません');
   appVersionMismatch=latestAppVersion!==APP_VERSION;
   if(own.integration_version!==INTEGRATION_VERSION||peer.integration_version!==INTEGRATION_VERSION||own.required_app_id!==peer.app_id||own.required_version!==peer.version)throw new Error('AevOmikujiとRAINBOW CLIMBERSのSupabase互換情報が一致しません。');
   integrationCompatible=true;
  }catch(e){integrationCompatible=false;integrationMessage=e.message||'互換性を確認できません。';}
  finally{integrationCheckComplete=true;route();}
 }
-// v3.65: 正規表現で公開バージョンを検証し、Supabase更新案内を正しく表示する。
+// v3.66: 公開バージョン3.66形式（major.minor）と3区切り形式の両方を検証する。
 const APP_VERSION='3.66',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){

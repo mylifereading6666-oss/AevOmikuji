@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.player-auth]
 verify_jwt = false
+
+[functions.rainbow-climbers-api]
+verify_jwt = false

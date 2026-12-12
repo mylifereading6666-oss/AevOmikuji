@@ -1,6 +1,10 @@
 # AevOmikuji
 
-## Current release — v3.65
+## Current release — v3.66
+- 公開バージョンをv3.66に更新し、Supabase配信の更新案内が古い端末にも表示されるようにリリース番号を進めた。
+- 互換IDを `2026.12.12.9`、対応ゲームをRAINBOW CLIMBERS v1.3.7に統一。
+
+## Previous release — v3.65
 - 修正Supabase公開バージョンの正規表現検証。バージョン形式 `3.65` を正しく認識し、更新案内が初期状態のままになる問題を修正。
 - 更新情報の互換IDを `2026.12.12.8` に更新し、HTML/CSS/JavaScriptのキャッシュバスターを更新。
 - `integration.json`・`version.json`・Supabase公開フィードのバージョン情報をv3.65／ゲームv1.3.6で統一。

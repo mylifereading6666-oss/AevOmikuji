@@ -13,7 +13,7 @@ async function fetchPublicAppUpdates(){
  return rows.filter(row=>row&&row.is_published===true);
 }
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
-const INTEGRATION_VERSION='2026.12.12.19';let integrationCheckComplete=false,integrationCompatible=false,integrationMessage='';let appVersionMismatch=false,latestAppVersion='',latestAppUpdate=null;
+const INTEGRATION_VERSION='2026.12.12.18';let integrationCheckComplete=false,integrationCompatible=false,integrationMessage='';let appVersionMismatch=false,latestAppVersion='',latestAppUpdate=null;
 async function checkGameCompatibility(){
  try{
   const updates=await fetchPublicAppUpdates();

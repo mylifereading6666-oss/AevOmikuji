@@ -33,10 +33,12 @@ jobs:
           const playerAuth = fs.readFileSync("supabase/functions/player-auth/index.ts", "utf8");
           const gameApi = fs.readFileSync("supabase/functions/rainbow-climbers-api/index.ts", "utf8");
           const questThemeMigration = fs.readFileSync("supabase/migrations/20261213_quest_theme_duplicate_alternatives.sql", "utf8");
+          const questDrawIsolationMigration = fs.readFileSync("supabase/migrations/20261212_quest_draw_reward_isolation.sql", "utf8");
           const config = fs.readFileSync("supabase/config.toml", "utf8");
           const version = app.match(/APP_VERSION='([^']+)'/)?.[1];
           if (!version || release.version !== version) throw new Error("Release version mismatch");
           if (!app.includes("duplicateThemeWrap") || !playerAuth.includes("invalid_duplicate_theme_reward")) throw new Error("Theme duplicate alternative reward UI/API check failed");
+          if (!app.includes("includes(r.reward_type)?r.reward_settings?.duplicate_reward:null") || !questDrawIsolationMigration.includes("aev_omikuji_sanitize_quest_draw_reward_settings")) throw new Error("Standalone draw reward isolation check failed");
           for (const marker of ["aev_omikuji_quest_grant_theme", "テーマ重複時の代替クエスト報酬", "aev_omikuji_player_bonus_draws"]) {
             if (!questThemeMigration.includes(marker)) throw new Error("Missing theme duplicate reward migration marker: " + marker);
           }

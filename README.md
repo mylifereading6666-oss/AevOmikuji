@@ -6,7 +6,7 @@
 - SQL migration：`supabase/migrations/20261212_accessory_character_service_role_grants.sql`。Supabaseへ適用済み。
 
 ## Previous release — v3.50
-- Supabaseの`player-auth`（稼働中v57）と`rainbow-climbers-api`（稼働中v17予定）のソースをGitHubへ同期。再デプロイ時に旧コードで機能を上書きするリスクを解消。
+- Supabaseの`player-auth`（稼働中v57）と`rainbow-climbers-api`（稼働中v17）のソースをGitHubへ同期。再デプロイ時に旧コードで機能を上書きするリスクを解消。
 - `rainbow-climbers-api`の`verify_jwt=false`をSupabase設定へ明記し、既存の独自セッション検証方式と一致させた。
 - GitHub Actionsでバックエンドソースの必須機能とJWT設定も検査。
 

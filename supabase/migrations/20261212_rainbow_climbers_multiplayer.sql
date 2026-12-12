@@ -62,6 +62,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_room public.rainbow_climbers_rooms%rowtype;
   v_count integer;
+  v_slot integer;
 begin
   if p_difficulty not in ('EASY','NORMAL','HARD') or p_capacity not in (7,10)
     or length(trim(coalesce(p_actor_key,''))) < 3
@@ -90,9 +91,14 @@ begin
   select count(*) into v_count from public.rainbow_climbers_room_players where room_id = v_room.id;
   if not exists (select 1 from public.rainbow_climbers_room_players
     where room_id = v_room.id and actor_key = p_actor_key) then
+    select min(candidate) into v_slot
+    from generate_series(0,v_room.capacity-1) as candidate
+    where not exists (select 1 from public.rainbow_climbers_room_players p
+      where p.room_id=v_room.id and p.slot=candidate);
+    if v_slot is null then raise exception 'room_full'; end if;
     insert into public.rainbow_climbers_room_players
       (room_id,slot,actor_key,player_id,display_name,is_admin,is_bot)
-    values (v_room.id,v_count,p_actor_key,p_player_id,
+    values (v_room.id,v_slot,p_actor_key,p_player_id,
       case when p_is_admin then '管理者' else trim(p_display_name) end,p_is_admin,false);
     v_count := v_count + 1;
   end if;

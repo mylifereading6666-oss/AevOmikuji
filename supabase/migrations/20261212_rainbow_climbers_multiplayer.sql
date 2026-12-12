@@ -72,7 +72,7 @@ begin
   perform pg_advisory_xact_lock(hashtext(p_difficulty || ':' || p_capacity));
   select r.* into v_room from public.rainbow_climbers_rooms r
   join public.rainbow_climbers_room_players p on p.room_id = r.id
-  where p.actor_key = p_actor_key and r.status in ('waiting','running')
+  where p.actor_key = p_actor_key and r.status = 'waiting'
   order by r.created_at desc limit 1;
   if found then
     return public.rainbow_climbers_room_payload(v_room.id);

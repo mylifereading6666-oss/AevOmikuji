@@ -1,8 +1,13 @@
 # AevOmikuji
 
-> Latest release: **v4.0.21** (2026-12-12) — theme duplicate rewards now support alternative themes or usable draw tickets.
+> Latest release: **v4.0.22** (2026-12-12) — standalone draw-count rewards are isolated from duplicate alternatives.
 
-## Current release — v4.0.21（2026-12-12）
+## Current release — v4.0.22（2026-12-12）
+- クエストで個別に設定する通常の抽選回数報酬には、代替報酬を関連付けないよう修正。代替報酬の対象はテーマ・アクセサリー報酬だけです。
+- 管理画面でも通常抽選回数報酬の代替報酬欄を表示・保存対象にせず、報酬一覧でも誤って代替報酬を表示しません。
+- Supabase側でもクエスト報酬設定とプレイヤー報酬を保存する直前に、通常抽選回数報酬の設定を抽選種別だけに正規化します。既存データに混入した代替報酬設定も除去します。
+
+## Previous release — v4.0.21（2026-12-12）
 - クエストのテーマ報酬も、プレイヤーが同じテーマを既に所持している場合に代替報酬へ切り替え可能。
 - テーマ重複時の代替報酬は「別のテーマ」または「抽選回数券」。抽選回数券は運勢おみくじ・ギフト当たりくじ・両方から対象を選択し、数量を設定できます。
 - 代替抽選回数券は `aev_omikuji_player_bonus_draws` にサーバー保存され、通常の1回抽選と10連抽選で使用可能。両方を選択した場合は各おみくじに設定数量ずつ付与します。

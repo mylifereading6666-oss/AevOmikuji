@@ -22,6 +22,11 @@ jobs:
         uses: actions/checkout@v4
       - name: Configure Pages
         uses: actions/configure-pages@v5
+      - name: Verify JavaScript syntax
+        run: node --check app.js
+      - name: Verify release metadata
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const app=fs.readFileSync("app.js","utf8"); const meta=JSON.parse(fs.readFileSync("integration.json","utf8")); const version=app.match(/APP_VERSION=\x27([^\x27]+)\x27/)?.[1]; if(!version || meta.app_version!==version || !meta.integration_version) throw new Error("Release metadata mismatch"); console.log(`AevOmikuji release checks passed: v${version}`);'
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:

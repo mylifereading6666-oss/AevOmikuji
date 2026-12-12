@@ -1,12 +1,16 @@
 # AevOmikuji
 
-> Latest release: **v4.0.10** (2026-12-12) — admin accessory grants now use the administrator's linked AevOmikuji player account.
+> Latest release: **v4.0.11** (2026-12-12) — added direct links between both apps on compatibility notices.
 
-## Current release — v4.0.10（2026-12-12）
+## Current release — v4.0.11（2026-12-12）
+- 互換性・バージョン不一致の案内画面に、AevOmikujiとRAINBOW CLIMBERSを相互に開くボタンを追加。両方を更新した後、その画面から互換性を再確認できる。
+- 共通バージョンをv4.0.11、互換IDを`2026.12.12.19`へ更新。
+
+## Previous release — v4.0.10（2026-12-12）
 - 管理者専用アクセサリー付与は、管理者セッションに紐づくAevOmikujiプレイヤーIDを使用する方式に修正。一般ユーザーとしての同時ログインは不要。初回のみAEVユーザーIDを管理者アカウントへ登録し、以後は自動で同じアカウントを付与先に使用。
-- AevOmikujiとRAINBOW CLIMBERS間のバージョン一致・互換性チェックを完全削除。
-- Supabaseの更新フィード取得、公開バージョン照合、互換ID照合、更新必須画面を起動処理から撤去。
-- 両サービスのバージョンが異なっていても、AevOmikuji単体で通常起動・利用可能。
+- AevOmikujiとRAINBOW CLIMBERS間のバージョン一致・互換性チェックを維持。
+- Supabaseの更新フィードから公開バージョン・互換IDを照合し、不一致時は更新案内を表示。
+- 両サービスのバージョン・互換情報が一致した場合のみ連携機能を利用可能。
 - 管理者アクセサリー付与先は、現在ログイン中のAevOmikujiアカウントを維持。
 
 ## Previous release — v4.0.6（2026-12-12）

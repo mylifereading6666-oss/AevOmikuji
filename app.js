@@ -3,7 +3,7 @@ const UPDATE_FEED_URL='https://urlkupivhliwzdgdkygr.supabase.co/rest/v1/aev_app_
 const UPDATE_FEED_API_KEY='sb_publishable_Hsa7Z6eelekaDsuCL1DAyQ_bDW3c-Bq';
 const UPDATE_FEED_ANON_TOKEN='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVybGt1cGl2aGxpd3pkZ2RreWdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNzM1MDgsImV4cCI6MjExMTk0OTUwOH0.q2OCGVGqkDsxZO3zQH52CQwcjPuQM80aliBCUgQ9EJk';
 async function fetchPublicAppUpdates(){
- const response=await fetch(UPDATE_FEED_URL+'?select=app_id,app_name,version,integration_version,required_app_id,required_version,title,message,published_at&order=app_id.asc',{
+ const response=await fetch(UPDATE_FEED_URL+'?select=app_id,app_name,version,integration_version,required_app_id,required_version,title,message,published_at,is_published&order=app_id.asc',{
   method:'GET',cache:'no-store',
   headers:{apikey:UPDATE_FEED_API_KEY,Authorization:'Bearer '+UPDATE_FEED_ANON_TOKEN,'Cache-Control':'no-cache, no-store, max-age=0','Pragma':'no-cache'}
  });

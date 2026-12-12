@@ -240,7 +240,7 @@ Deno.serve(async(req:Request)=>{
       const fields=["x","y","z","vy","progress"];
       const state:Record<string,unknown>={};
       for(const key of fields){const n=Number(s[key]);if(!Number.isFinite(n))return response({error:"invalid_state"},400,origin);state[key]=Math.max(-200,Math.min(200,n));}
-      state.grounded=Boolean(s.grounded);state.eliminated=Boolean(s.eliminated);state.finished=Boolean(s.finished);
+      state.grounded=Boolean(s.grounded);state.eliminated=Boolean(s.eliminated);state.finished=Boolean(s.finished);state.finished_at=typeof s.finished_at==="string"&&s.finished_at.length<40?s.finished_at:null;
       if(Array.isArray(s.bots))state.bots=s.bots.slice(0,9).map((b:any)=>({
         x:Number.isFinite(Number(b.x))?Math.max(-200,Math.min(200,Number(b.x))):0,
         y:Number.isFinite(Number(b.y))?Math.max(-200,Math.min(200,Number(b.y))):0,

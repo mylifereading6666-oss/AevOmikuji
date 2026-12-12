@@ -1,5 +1,7 @@
 # AevOmikuji
 
+> Latest release: **v4.0.5** (2026-12-12) — compatibility update for RAINBOW CLIMBERS.
+
 ## Current release — v4.0.4（2026-12-12）
 - RAINBOW CLIMBERSと共通バージョンをv4.0.4、互換IDを`2026.12.12.15`へ更新。
 - LAVA CLIMBの足場間隔をキャラクター約1体分に統一したゲーム版と互換。

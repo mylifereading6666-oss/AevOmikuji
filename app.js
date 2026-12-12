@@ -21,7 +21,7 @@ async function checkPublishedAevVersion(){
 }
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
 // v4.0.0: AevOmikujiとRAINBOW CLIMBERSで共通リリース番号を使用する。
-const APP_VERSION='4.0.18',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
+const APP_VERSION='4.0.19',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
  const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');
@@ -677,29 +677,28 @@ function accessoryCollectionPage(){
  }).catch(e=>{panel.innerHTML='<h2>読み込みに失敗しました</h2><p>'+esc(e.message)+'</p><button class="btn subtle" id="retryAccessoryCollection">再読み込み</button>';$('#retryAccessoryCollection').onclick=accessoryCollectionPage;});
 }
 
-async function reloadLatestAev(clearCache){
- if(clearCache==='bypass'){const u=new URL('./',location.href);u.searchParams.set('nocache',String(Date.now()));u.hash=location.hash;location.replace(u.href);return;}
- if(clearCache===true){
-  const status=$('#aevUpdateStatus');
+async function reloadLatestAev(mode){
+ const status=$('#aevUpdateStatus');
+ if(mode==='bypass'){
+  const u=new URL('./',location.href);u.searchParams.set('nocache',String(Date.now()));u.hash=location.hash;location.replace(u.href);return;
+ }
+ if(mode==='clear'){
   try{
    const snapshot=read();
    localStorage.setItem(historyStorageKey(),JSON.stringify(snapshot));
    localStorage.setItem(browserSettingsStorageKey(),JSON.stringify(readBrowserSettings()));
    await playerCloudSyncQueue;
-   if(!('caches'in window))throw new Error('このブラウザーはCacheStorageに対応していません。キャッシュ削除を実行できませんでした。');
+   if(!('caches'in window))throw new Error('このブラウザーはCacheStorageに対応していません。');
    const keys=await caches.keys();
    await Promise.all(keys.filter(k=>k.startsWith('aevomikuji-')).map(k=>caches.delete(k)));
-   const u=new URL('./',location.href);u.searchParams.set('update',String(Date.now()));u.hash=location.hash;location.replace(u.href);
+   const u=new URL('./',location.href);u.searchParams.set('nocache',String(Date.now()));u.hash=location.hash;location.replace(u.href);
   }catch(error){if(status)status.textContent='保存またはキャッシュ削除に失敗したため、再読み込みを中止しました：'+(error?.message||'不明なエラー');}
-  return;
  }
- if(clearCache===null){location.reload();return;}
- const u=new URL('./',location.href);u.searchParams.set('update',String(Date.now()));u.hash=location.hash;location.replace(u.href);
 }
 function route(){
- if(!versionCheckComplete){app.innerHTML='<section class="card section"><h2>バージョン確認中</h2><p>SupabaseからAevOmikujiの公開バージョンを確認しています…</p></section>';return;}
+ if(!versionCheckComplete){app.innerHTML='<section class="card section"><h2>バージョン確認中</h2><p>Supabase公開最新版：取得中…</p><p>この端末の現在のバージョン：v'+esc(APP_VERSION)+'</p><p class="small muted">AevOmikuji専用の更新情報を確認しています。</p></section>';return;}
  if(versionCheckError){app.innerHTML='<section class="card section version-update-card"><div class="update-kicker">VERSION CHECK</div><h2>バージョンを確認できません</h2><p>'+esc(versionCheckError)+'</p><p class="small muted">通信状態を確認して、もう一度お試しください。</p><button class="btn primary" id="retryAevVersionCheck">再確認</button></section>';const retry=$('#retryAevVersionCheck');if(retry)retry.onclick=()=>{versionCheckComplete=false;versionCheckError='';checkPublishedAevVersion()};return;}
- if(publishedAevVersion!==APP_VERSION){app.innerHTML='<section class="card section version-update-card"><div class="update-kicker">UPDATE REQUIRED</div><h2>最新版への更新が必要です</h2><p><strong>'+esc(publishedAevUpdate?.title||'アップデートのお知らせ')+'</strong></p><p>'+esc(publishedAevUpdate?.message||'最新版が公開されています。')+'</p><p>公開最新版：v'+esc(publishedAevVersion)+' ／ この端末：v'+esc(APP_VERSION)+'</p><p class="small muted">更新情報はSupabaseから毎回キャッシュを使わず取得しています。アカウントや保存データは削除されません。</p><p class="small muted" id="aevUpdateStatus" aria-live="polite">キャッシュ削除を選ぶと、端末内データと保留中のクラウド同期を保存してからAevOmikuji専用キャッシュを削除します。</p><div class="button-row"><button class="btn primary" id="aevUpdateReload">最新版を読み込む</button><button class="btn subtle" id="aevBypassReload">キャッシュを使用しない再読み込み</button><button class="btn subtle" id="aevNormalReload">通常の再読み込み</button><button class="btn subtle" id="aevClearReload">保存してキャッシュを削除して再読み込み</button></div></section>';$('#aevUpdateReload').onclick=()=>reloadLatestAev(false);$('#aevBypassReload').onclick=()=>reloadLatestAev('bypass');$('#aevNormalReload').onclick=()=>reloadLatestAev(null);$('#aevClearReload').onclick=()=>reloadLatestAev(true);return;}
+ if(publishedAevVersion!==APP_VERSION){app.innerHTML='<section class="card section version-update-card"><div class="update-kicker">UPDATE REQUIRED</div><h2>最新版への更新が必要です</h2><p><strong>'+esc(publishedAevUpdate?.title||'アップデートのお知らせ')+'</strong></p><p>'+esc(publishedAevUpdate?.message||'最新版が公開されています。')+'</p><p><strong>Supabaseに登録された最新バージョン：</strong>v'+esc(publishedAevVersion)+'</p><p><strong>この端末で読み込まれているバージョン：</strong>v'+esc(APP_VERSION)+'</p><p class="small muted">ログイン情報・アカウントデータは削除しません。キャッシュ削除もAevOmikuji専用のキャッシュだけを対象にします。</p><p class="small muted" id="aevUpdateStatus" aria-live="polite">どちらの方法でもログイン状態を維持します。キャッシュ削除前には端末データと保留中のクラウド同期を保存します。</p><div class="button-row"><button class="btn primary" id="aevBypassReload">キャッシュを回避して再読み込み</button><button class="btn subtle" id="aevClearReload">キャッシュを削除して再読み込み</button></div></section>';$('#aevBypassReload').onclick=()=>reloadLatestAev('bypass');$('#aevClearReload').onclick=()=>reloadLatestAev('clear');return;}
  let k=(location.hash||'#home').slice(1);applyTheme();if(k==='home'||!k)home();else if(k==='fortune'||k==='lucky')drawPage(k);else if(k==='account')accountPage();else if(k==='accessories')accessoryCollectionPage();else if(k==='quests')questsPage();else if(k==='events')eventsInfoPage();else if(k==='support')supportPage();else if(k.startsWith('rescue/'))rescuePage();else if(k==='admin')adminPage();else if(k==='admin-test-console')adminTestConsolePage();else if(k==='admin-draw-grants')adminDrawGrantsPage();else if(k==='admin-accessory-grants')adminAccessoryGrantPage();else if(k==='admin-accessory-collection')adminAccessoryCollectionPage();else if(k==='admin-quest-create')adminQuestCreatePage();else if(k==='admin-events')adminEventsPage();else if(k==='admin-quests')adminQuestsPage();else if(k==='admin-resolved-support')adminResolvedSupportPage();else if(k==='fortune-history')historyPage('fortune');else if(k==='lucky-history')historyPage('lucky');else if(docs[k])docPage(k);else{location.hash='#home';return}window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
 const themeToggle=$('#themeConsoleToggle');if(themeToggle)themeToggle.addEventListener('click',openThemeConsole);

@@ -267,8 +267,9 @@ function adminQuestCreatePage(){
     const html=options.map(x=>'<option value="'+x.code+'">'+x.name+'</option>').join('');
     name.innerHTML=html;code.innerHTML=html;
     duplicateWrap.hidden=!['accessory','theme_unlock'].includes(type.value);card.querySelector('.duplicateHelp').textContent=type.value==='theme_unlock'?'テーマを既に所持している場合に代替報酬を付与します。':'アクセサリーを既に所持している場合に代替報酬を付与します。';duplicateType.innerHTML='<option value="">設定しない</option>'+(type.value==='theme_unlock'?'<option value="theme_unlock">別のテーマ</option>':'<option value="accessory">アクセサリー</option>')+'<option value="extra_draw">抽選回数券</option>';rewardDrawTypeWrap.hidden=type.value!=='extra_draw';
-    quantity.disabled=type.value==='accessory';
-    if(type.value==='accessory')quantity.value='1';
+    quantity.disabled=['accessory','theme_unlock'].includes(type.value);
+    if(['accessory','theme_unlock'].includes(type.value))quantity.value='1';
+    updateDuplicate();
    }
    const updateDuplicate=()=>{const alt=duplicateType?.value||'';card.querySelector('.duplicateThemeWrap').hidden=alt!=='theme_unlock';card.querySelector('.duplicateAccessoryWrap').hidden=alt!=='accessory';card.querySelectorAll('.duplicateDrawWrap').forEach(x=>x.hidden=alt!=='extra_draw')};if(duplicateType)duplicateType.onchange=updateDuplicate;updateDuplicate();
    name.onchange=()=>{code.value=name.value};

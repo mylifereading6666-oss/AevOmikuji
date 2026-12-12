@@ -207,7 +207,7 @@ Your Fortune. Your Chance. Your Miracle.
 - 対象テーブルについてanon／authenticatedの直接SELECT権限がないことを確認。
 - 権限修正SQLはsupabase/migrations/20261212_accessory_character_service_role_grants.sqlに保存し、Supabaseへ適用済み。
 - GitHub Actionsの構文・メタデータ・バックエンドソース検査とPagesデプロイ成功を確認。
-- RAINBOW CLIMBERSとの互換性IDは2026.12.12.6。両アプリのintegration.jsonで一致。
+- RAINBOW CLIMBERSとの現行互換性IDは2026.12.12.10。両アプリのintegration.jsonとSupabase公開フィードで一致。
 
 ### 2. 部分実装・制約あり
 - 抽選履歴はログイン時にサーバー同期する。ゲスト履歴は端末内保存。ブラウザー設定は許可リスト方式であり、管理者テスト設定や一時データは同期しない。

@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
 const INTEGRATION_VERSION='2026.12.12.6';let integrationCheckComplete=false,integrationCompatible=false,integrationMessage='';
 async function checkGameCompatibility(){try{const r=await fetch('https://mylifereading6666-oss.github.io/RAINBOW-CLIMBERS/integration.json?check='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('ゲームの互換性情報を取得できません');const d=await r.json();if(d.integration_version!==INTEGRATION_VERSION)throw new Error('AevOmikujiとRAINBOW CLIMBERSの互換バージョンが一致しません。両方を最新版に更新してください。');integrationCompatible=true;}catch(e){integrationCompatible=false;integrationMessage=e.message||'互換性を確認できません。';}finally{integrationCheckComplete=true;route();}}
-const APP_VERSION='3.49',UPDATE_KIND='機能改善',UPDATE_NOTE='アクセサリーコレクションの所持状態フィルターを追加';
+const APP_VERSION='3.50',UPDATE_KIND='保守改善',UPDATE_NOTE='Supabase Edge Functionの公開ソースを稼働中バージョンと同期';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
  const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');

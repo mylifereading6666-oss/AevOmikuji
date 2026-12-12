@@ -588,20 +588,38 @@ function adminDrawGrantsPage(){
 }
 function adminAccessoryGrantPage(){
  const token=localStorage.getItem(ADMIN_SESSION_KEY)||'';
- app.innerHTML='<div class="page-head"><div class="eyebrow">ADMIN / ACCESSORY GRANTS</div><h1 class="page-title">全アクセサリーを自分に付与</h1><p>管理者専用機能です。自分のプレイヤー匿名IDを入力すると、未所持のアクセサリー45種類を付与します。すでに所持しているものは重複しません。</p></div><section class="card" id="adminAccessoryGrantPanel"><p>管理者セッションを確認しています…</p></section><div class="button-row"><a class="btn subtle" href="#admin">管理者ダッシュボードへ戻る</a></div>';
+ app.innerHTML='<div class="page-head"><div class="eyebrow">ADMIN / ACCESSORY GRANTS</div><h1 class="page-title">全アクセサリーを自分に付与</h1><p>管理者専用機能です。最初にゲーム用アカウントを一度だけ連携すると、次回からID入力なしで管理者自身の所持品に付与できます。</p></div><section class="card" id="adminAccessoryGrantPanel"><p>管理者セッションを確認しています…</p></section><div class="button-row"><a class="btn subtle" href="#admin">管理者ダッシュボードへ戻る</a></div>';
  const panel=$('#adminAccessoryGrantPanel');
  if(!token){panel.innerHTML='<p>管理者ログインが必要です。</p><a class="btn primary" href="#admin">管理者ログイン</a>';return;}
- adminRequest({action:'admin-session'},token).then(session=>{
-  panel.innerHTML='<h2>管理者用アクセサリー付与</h2><p>管理者：<b>'+esc(session.admin.username)+'</b></p><label>自分のプレイヤー匿名ID<input id="adminAccessorySelfId" type="text" maxlength="33" autocomplete="off" placeholder="AEV-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"></label><div class="notice"><p class="small">この操作は管理者セッションでのみ実行できます。全45種類を所持品に追加し、RAINBOW-CLIMBERSのキャラクター編集で装備できるようにします。既存の所持品やキャラクター設定は変更しません。</p></div><div class="button-row"><button class="btn primary" id="adminGrantAllAccessories">全アクセサリーを自分に付与</button></div><p class="small muted" id="adminAccessoryGrantStatus" role="status" aria-live="polite"></p>';
+ const renderGrant=()=>{
+  panel.innerHTML='<h2>管理者用アクセサリー付与</h2><p>管理者：<b>'+esc(window.__aevAccessoryAdminName||'')+'</b></p><div class="notice"><p class="small">連携済みの管理者自身のゲーム用アカウントに、未所持のアクセサリーをすべて追加します。すでに所持しているものは重複せず、キャラクター設定も変更しません。</p></div><div class="button-row"><button class="btn primary" id="adminGrantAllAccessories">全アクセサリーを自分に付与</button></div><p class="small muted" id="adminAccessoryGrantStatus" role="status" aria-live="polite"></p>';
   $('#adminGrantAllAccessories').onclick=async()=>{
-   const button=$('#adminGrantAllAccessories'),status=$('#adminAccessoryGrantStatus'),anonymousId=$('#adminAccessorySelfId').value.trim().toUpperCase();
-   if(!/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(anonymousId)){status.textContent='自分の匿名IDを正しい形式で入力してください。';return;}
-   if(!confirm('この匿名IDのアカウントに、未所持のアクセサリーをすべて付与します。続行しますか？'))return;
+   const button=$('#adminGrantAllAccessories'),status=$('#adminAccessoryGrantStatus');
+   if(!confirm('連携済みの管理者自身のゲーム用アカウントに、未所持のアクセサリーをすべて付与します。続行しますか？'))return;
    button.disabled=true;status.textContent='アクセサリーを付与しています…';
    try{
-    const result=await adminRequest({action:'admin-grant-all-accessories',anonymous_id:anonymousId},token);
+    const result=await adminRequest({action:'admin-grant-all-accessories'},token);
     status.textContent='付与完了：新たに'+result.granted_count+'種類を付与しました。現在 '+result.total_count+'種類すべてを所持しています。ゲームを再読み込みしてキャラクター編集を開いてください。';
-   }catch(e){status.textContent=e.message==='player_not_found'?'その匿名IDのプレイヤーアカウントが見つかりません。':('付与に失敗しました：'+e.message);}
+   }catch(e){status.textContent=e.message==='admin_player_not_linked'?'先にゲーム用アカウントを連携してください。':('付与に失敗しました：'+e.message);}
+   finally{button.disabled=false;}
+  };
+ };
+ adminRequest({action:'admin-session'},token).then(session=>{
+  window.__aevAccessoryAdminName=session.admin.username;
+  if(session.admin.linked_player){renderGrant();return;}
+  panel.innerHTML='<h2>ゲーム用アカウントを連携</h2><p>初回のみ、管理者本人のゲーム用アカウントであることを確認します。プレイヤー匿名IDとパスワードは照合にだけ使用し、画面に保存しません。</p><label>プレイヤー匿名ID<input id="adminAccessoryLinkId" type="text" maxlength="33" autocomplete="off" placeholder="AEV-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"></label><label>プレイヤーパスワード<input id="adminAccessoryLinkPassword" type="password" maxlength="128" autocomplete="off"></label><div class="button-row"><button class="btn primary" id="adminAccessoryLinkButton">自分のゲーム用アカウントを連携</button></div><p class="small muted" id="adminAccessoryGrantStatus" role="status" aria-live="polite"></p>';
+  $('#adminAccessoryLinkButton').onclick=async()=>{
+   const button=$('#adminAccessoryLinkButton'),status=$('#adminAccessoryGrantStatus');
+   const anonymousId=$('#adminAccessoryLinkId').value.trim().toUpperCase(),password=$('#adminAccessoryLinkPassword').value;
+   if(!/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(anonymousId)||password.length<8||password.length>128){status.textContent='匿名IDと8〜128文字のパスワードを入力してください。';return;}
+   if(!confirm('入力したゲーム用アカウントを、この管理者アカウント本人の連携先として登録します。続行しますか？'))return;
+   button.disabled=true;status.textContent='アカウントを確認しています…';
+   try{
+    await adminRequest({action:'admin-link-player-account',anonymous_id:anonymousId,password},token);
+    $('#adminAccessoryLinkPassword').value='';
+    status.textContent='連携が完了しました。';
+    renderGrant();
+   }catch(e){status.textContent=e.message==='invalid_player_credentials'?'プレイヤーIDまたはパスワードが正しくありません。':e.message.includes('unique')?'このゲーム用アカウントは別の管理者に連携済みです。':('連携に失敗しました：'+e.message);}
    finally{button.disabled=false;}
   };
  }).catch(e=>{panel.innerHTML='<p>管理者認証に失敗しました：'+esc(e.message)+'</p><a class="btn primary" href="#admin">管理者ログインへ</a>';});

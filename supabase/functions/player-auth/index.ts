@@ -414,7 +414,12 @@ Deno.serve(async (req: Request) => {
 
       if (action === "accessory-catalog") {
         const items = await db("aev_omikuji_accessory_catalog?select=accessory_id,display_name,category,rarity,model_key,default_color,sort_order&is_enabled=eq.true&order=sort_order.asc");
-        return response({ ok: true, accessories: items || [] }, 200, origin);
+        return response({
+          ok: true,
+          accessories: items || [],
+          rarity_rates: { normal: 70, rare: 20, super_rare: 7, epic: 2.5, legendary: 0.5 },
+          rarity_rate_note: "未所持アイテムが残るレアリティ間で基本確率を再配分します。ノーマルは9回連続でノーマル以外の場合、次回保証されます。"
+        }, 200, origin);
       }
       if (action === "accessory-inventory") {
         const [items, pity] = await Promise.all([
@@ -848,6 +853,27 @@ Deno.serve(async (req: Request) => {
         }
         const players = await db("aev_omikuji_players?select=id,created_at,anonymous_id_suffix&anonymous_id_suffix=eq." + encodeURIComponent(suffix) + "&limit=5000");
         return response({ ok: true, players: players || [] }, 200, origin);
+      }
+
+      if (action === "admin-grant-all-accessories") {
+        const anonymousId = String(body.anonymous_id || "").trim().toUpperCase();
+        if (!/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(anonymousId)) {
+          return response({ error: "invalid_anonymous_id" }, 400, origin);
+        }
+        const idHash = await sha256(anonymousId);
+        const players = await db("aev_omikuji_players?select=id&player_token_hash=eq." + encodeURIComponent(idHash) + "&limit=1");
+        const player = players?.[0];
+        if (!player) return response({ error: "player_not_found" }, 404, origin);
+        const rows = await db("rpc/aev_omikuji_admin_grant_all_accessories", {
+          method: "POST",
+          body: JSON.stringify({ p_player_id: player.id, p_admin_username: adminUsername }),
+        });
+        const result = Array.isArray(rows) ? rows[0] : rows;
+        return response({
+          ok: true,
+          granted_count: Number(result?.granted_count) || 0,
+          total_count: Number(result?.total_count) || 0,
+        }, 200, origin);
       }
 
       if (action === "admin-grant-draws") {

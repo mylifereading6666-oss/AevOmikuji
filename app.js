@@ -1,7 +1,27 @@
 (()=>{'use strict';
+const UPDATE_FEED_URL='https://urlkupivhliwzdgdkygr.supabase.co/rest/v1/aev_app_updates';
+const UPDATE_FEED_API_KEY='sb_publishable_Hsa7Z6eelekaDsuCL1DAyQ_bDW3c-Bq';
+const UPDATE_FEED_ANON_TOKEN='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJhdXJsZ3VwaXZobGl3emRka2dyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNzM1MDgsImV4cCI6MjExMTk0OTUwOH0.q2OCGVGqkDsxZO3zQH52CQwcjPuQM80aliBCUgQ9EJk';
+async function fetchPublishedAevVersion(){
+ const url=UPDATE_FEED_URL+'?select=app_id,version,title,message,is_published&app_id=eq.aevomikuji&is_published=eq.true&limit=1';
+ const response=await fetch(url,{method:'GET',cache:'no-store',headers:{apikey:UPDATE_FEED_API_KEY,Authorization:'Bearer '+UPDATE_FEED_ANON_TOKEN}});
+ if(!response.ok)throw new Error('Supabaseのバージョン情報を取得できません（HTTP '+response.status+'）');
+ const rows=await response.json();
+ if(!Array.isArray(rows)||!rows.length)throw new Error('公開中のAevOmikujiバージョン情報が見つかりません');
+ return rows[0];
+}
+let versionCheckComplete=false,versionCheckError='',publishedAevVersion='',publishedAevUpdate=null;
+async function checkPublishedAevVersion(){
+ try{
+  publishedAevUpdate=await fetchPublishedAevVersion();
+  publishedAevVersion=String(publishedAevUpdate.version||'');
+  if(!/^\\d+\\.\\d+(?:\\.\\d+)?$/.test(publishedAevVersion))throw new Error('公開バージョンの形式が正しくありません');
+ }catch(error){versionCheckError=error.message||'バージョンを確認できません';}
+ finally{versionCheckComplete=true;route();}
+}
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
 // v4.0.0: AevOmikujiとRAINBOW CLIMBERSで共通リリース番号を使用する。
-const APP_VERSION='4.0.17',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
+const APP_VERSION='4.0.18',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
  const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');
@@ -58,7 +78,8 @@ const BROWSER_SETTINGS_KEY='aevomikuji.browser-settings.guest.v1';
 let playerCloudSyncQueue=Promise.resolve();
 function browserSettingsStorageKey(){const token=localStorage.getItem(AUTH_SESSION_KEY)||'',id=localStorage.getItem(THEME_ACTIVE_USER_KEY)||'';return token&&id?'aev_account_'+id+'_aevomikuji_browser_settings.v1':BROWSER_SETTINGS_KEY}
 function readBrowserSettings(){try{const v=JSON.parse(localStorage.getItem(browserSettingsStorageKey())||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return{}}}
-function saveBrowserSetting(key,value){const next={...readBrowserSettings(),[key]:value};localStorage.setItem(browserSettingsStorageKey(),JSON.stringify(next));applyBrowserSettings();queuePlayerCloudSync(read());}
+function saveBrowserSetting(key,value){const next={...readBrowserSettings(),[key]:value};localStorage.setItem(browserSettingsStorageKey(),JSON.stringify(next));applyBrowserSettings();
+checkPublishedAevVersion();queuePlayerCloudSync(read());}
 function applyBrowserSettings(){const reduced=!!readBrowserSettings().reduced_motion;document.documentElement.classList.toggle('aev-reduced-motion',reduced);let style=document.getElementById('aevReducedMotionStyle');if(reduced&&!style){style=document.createElement('style');style.id='aevReducedMotionStyle';style.textContent='.aev-reduced-motion *, .aev-reduced-motion *::before, .aev-reduced-motion *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}';document.head.appendChild(style);}else if(!reduced&&style)style.remove();}
 function mergeCloudHistory(localRows,remoteRows){const map=new Map();for(const row of [...(Array.isArray(remoteRows)?remoteRows:[]),...(Array.isArray(localRows)?localRows:[])])if(row&&typeof row.id==='string')map.set(row.id,row);return [...map.values()].sort((a,b)=>String(b.iso||'').localeCompare(String(a.iso||''))).slice(0,500)}
 async function syncPlayerCloudData(token){
@@ -675,7 +696,11 @@ async function reloadLatestAev(clearCache){
  if(clearCache===null){location.reload();return;}
  const u=new URL('./',location.href);u.searchParams.set('update',String(Date.now()));u.hash=location.hash;location.replace(u.href);
 }
-function route(){let k=(location.hash||'#home').slice(1);applyTheme();if(k==='home'||!k)home();else if(k==='fortune'||k==='lucky')drawPage(k);else if(k==='account')accountPage();else if(k==='accessories')accessoryCollectionPage();else if(k==='quests')questsPage();else if(k==='events')eventsInfoPage();else if(k==='support')supportPage();else if(k.startsWith('rescue/'))rescuePage();else if(k==='admin')adminPage();else if(k==='admin-test-console')adminTestConsolePage();else if(k==='admin-draw-grants')adminDrawGrantsPage();else if(k==='admin-accessory-grants')adminAccessoryGrantPage();else if(k==='admin-accessory-collection')adminAccessoryCollectionPage();else if(k==='admin-quest-create')adminQuestCreatePage();else if(k==='admin-events')adminEventsPage();else if(k==='admin-quests')adminQuestsPage();else if(k==='admin-resolved-support')adminResolvedSupportPage();else if(k==='fortune-history')historyPage('fortune');else if(k==='lucky-history')historyPage('lucky');else if(docs[k])docPage(k);else{location.hash='#home';return}window.scrollTo(0,0)}
+function route(){
+ if(!versionCheckComplete){app.innerHTML='<section class="card section"><h2>バージョン確認中</h2><p>SupabaseからAevOmikujiの公開バージョンを確認しています…</p></section>';return;}
+ if(versionCheckError){app.innerHTML='<section class="card section version-update-card"><div class="update-kicker">VERSION CHECK</div><h2>バージョンを確認できません</h2><p>'+esc(versionCheckError)+'</p><p class="small muted">通信状態を確認して、もう一度お試しください。</p><button class="btn primary" id="retryAevVersionCheck">再確認</button></section>';const retry=$('#retryAevVersionCheck');if(retry)retry.onclick=()=>{versionCheckComplete=false;versionCheckError='';checkPublishedAevVersion()};return;}
+ if(publishedAevVersion!==APP_VERSION){app.innerHTML='<section class="card section version-update-card"><div class="update-kicker">UPDATE REQUIRED</div><h2>最新版への更新が必要です</h2><p><strong>'+esc(publishedAevUpdate?.title||'アップデートのお知らせ')+'</strong></p><p>'+esc(publishedAevUpdate?.message||'最新版が公開されています。')+'</p><p>公開最新版：v'+esc(publishedAevVersion)+' ／ この端末：v'+esc(APP_VERSION)+'</p><p class="small muted">更新情報はSupabaseから毎回キャッシュを使わず取得しています。アカウントや保存データは削除されません。</p><p class="small muted" id="aevUpdateStatus" aria-live="polite">キャッシュ削除を選ぶと、端末内データと保留中のクラウド同期を保存してからAevOmikuji専用キャッシュを削除します。</p><div class="button-row"><button class="btn primary" id="aevUpdateReload">最新版を読み込む</button><button class="btn subtle" id="aevBypassReload">キャッシュを使用しない再読み込み</button><button class="btn subtle" id="aevNormalReload">通常の再読み込み</button><button class="btn subtle" id="aevClearReload">保存してキャッシュを削除して再読み込み</button></div></section>';$('#aevUpdateReload').onclick=()=>reloadLatestAev(false);$('#aevBypassReload').onclick=()=>reloadLatestAev('bypass');$('#aevNormalReload').onclick=()=>reloadLatestAev(null);$('#aevClearReload').onclick=()=>reloadLatestAev(true);return;}
+ let k=(location.hash||'#home').slice(1);applyTheme();if(k==='home'||!k)home();else if(k==='fortune'||k==='lucky')drawPage(k);else if(k==='account')accountPage();else if(k==='accessories')accessoryCollectionPage();else if(k==='quests')questsPage();else if(k==='events')eventsInfoPage();else if(k==='support')supportPage();else if(k.startsWith('rescue/'))rescuePage();else if(k==='admin')adminPage();else if(k==='admin-test-console')adminTestConsolePage();else if(k==='admin-draw-grants')adminDrawGrantsPage();else if(k==='admin-accessory-grants')adminAccessoryGrantPage();else if(k==='admin-accessory-collection')adminAccessoryCollectionPage();else if(k==='admin-quest-create')adminQuestCreatePage();else if(k==='admin-events')adminEventsPage();else if(k==='admin-quests')adminQuestsPage();else if(k==='admin-resolved-support')adminResolvedSupportPage();else if(k==='fortune-history')historyPage('fortune');else if(k==='lucky-history')historyPage('lucky');else if(docs[k])docPage(k);else{location.hash='#home';return}window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
 const themeToggle=$('#themeConsoleToggle');if(themeToggle)themeToggle.addEventListener('click',openThemeConsole);
 applyBrowserSettings();

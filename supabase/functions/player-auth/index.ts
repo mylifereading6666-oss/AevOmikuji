@@ -429,9 +429,14 @@ Deno.serve(async (req: Request) => {
         if (!["fortune", "lucky"].includes(drawType) || !/^[A-Za-z0-9._:-]{1,100}$/.test(requestKey)) {
           return response({ error: "invalid_accessory_draw" }, 400, origin);
         }
-        const recordedDraw = await db("aev_omikuji_draw_logs?select=request_key&player_id=eq." + encodeURIComponent(playerId) +
-          "&request_key=eq." + encodeURIComponent(requestKey) + "&draw_type=eq." + encodeURIComponent(drawType) + "&limit=1");
-        if (!recordedDraw?.length) return response({ error: "draw_not_recorded" }, 403, origin);
+        const [recordedDraw, authorizedDraw] = await Promise.all([
+          db("aev_omikuji_draw_logs?select=request_key&player_id=eq." + encodeURIComponent(playerId) +
+            "&request_key=eq." + encodeURIComponent(requestKey) + "&draw_type=eq." + encodeURIComponent(drawType) + "&limit=1"),
+          db("aev_omikuji_draw_authorizations?select=request_key&player_id=eq." + encodeURIComponent(playerId) +
+            "&request_key=eq." + encodeURIComponent(requestKey) + "&draw_type=eq." + encodeURIComponent(drawType) + "&limit=1"),
+        ]);
+        // 通常1回抽選はdraw_logs、10連はdraw_authorizationsで確定するため両方を許可する。
+        if (!recordedDraw?.length && !authorizedDraw?.length) return response({ error: "draw_not_authorized" }, 403, origin);
         let rows;
         try {
           rows = await db("rpc/aev_omikuji_draw_accessory_idempotent", {

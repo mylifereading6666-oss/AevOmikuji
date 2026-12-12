@@ -1,6 +1,9 @@
 # AevOmikuji
 
-## Current release — v3.49
+## Current release — v3.50
+- Supabaseの`player-auth`（稼働中v55）と`rainbow-climbers-api`（稼働中v15）のソースをGitHubへ同期。再デプロイ時に旧コードで機能を上書きするリスクを解消。
+
+## Previous release — v3.49
 - アクセサリーコレクションに所持状態フィルターを追加。所持済み・未入手を切り替えて確認可能。
 - ヘッダー・フッター・アプリ内更新情報のバージョン表記を統一。
 

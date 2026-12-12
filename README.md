@@ -1,8 +1,14 @@
 # AevOmikuji
 
-> Latest release: **v4.0.20** (2026-12-12) — startup now always fetches the published version from Supabase.
+> Latest release: **v4.0.21** (2026-12-12) — added automatic Realtime version monitoring.
 
-## Current release — v4.0.20（2026-12-12）
+## Current release — v4.0.21（2026-12-12）
+- 起動時にSupabaseの公開バージョンを取得し、Realtimeの `app-version-updates` チャンネルを購読。公開バージョンの変更を受信すると、確認ボタンなしで最新版を再取得して更新案内を自動表示します。
+- アプリがバックグラウンドから戻ったとき・通信が復帰したときにも自動確認。Realtimeイベントの取りこぼしに備え、5分ごとの低頻度チェックも併用します。
+- 更新がない場合は現在の画面を維持し、更新が検出された場合だけ最新版・現在版・更新内容を表示します。通信エラー時は起動後の画面を不用意にブロックしません。
+- Supabase JS SDKはv2.120.0に固定。AevOmikuji自身の `app_id=aevomikuji` だけを監視し、ゲームの更新状態には依存しません。
+
+## Previous release — v4.0.20（2026-12-12）
 - 起動時に `checkPublishedAevVersion()` を必ず実行するよう修正。以前はブラウザー設定変更時の処理内からしか呼ばれておらず、通常起動では「Supabase公開最新版：取得中…」のまま止まる不具合がありました。
 - Supabaseの `aev_app_updates` から `app_id=aevomikuji` の公開行を取得し、端末側の `APP_VERSION` と比較します。取得完了・失敗のどちらでも画面を更新します。
 - AevOmikuji専用の更新判定と、ログイン状態を維持する2種類の更新方法（キャッシュ回避／AevOmikuji専用キャッシュ削除）は継続します。

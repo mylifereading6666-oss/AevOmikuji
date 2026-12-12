@@ -173,6 +173,12 @@ function adminQuestsPage(){
   status.textContent='読み込み完了：'+quests.length+'件のクエストを表示しています。';
  }).catch(e=>{status.textContent='クエストの読み込みに失敗しました：'+e.message;list.innerHTML='<a class="btn subtle" href="#admin">管理者画面へ戻る</a>'});
 }
+const accessoryRewardDefs=[
+ ['cap_baseball','ベースボールキャップ'],['hat_bucket','バケットハット'],['hat_beanie','ニット帽'],['shirt_tee','Tシャツ'],['shirt_hoodie','パーカー'],['pants_shorts','ショートパンツ'],['shoes_sneakers','スニーカー'],['ears_round','まる耳'],['tail_basic','ふさふさ尻尾'],['hair_short','ショートヘア'],
+ ['horn_small','小さな角'],['hat_crown_paper','ペーパークラウン'],['shirt_star','スタープリント服'],['shoes_high_top','ハイカットシューズ'],['back_wings','ミニ翼'],['ears_cat','ネコミミ'],['tail_cat','ネコしっぽ'],['hair_twin','ツインテール'],['glasses_round','まるメガネ'],['scarf_warm','あったかマフラー'],
+ ['horn_crystal','クリスタルホーン'],['hat_moon','ムーンハット'],['shirt_nebula','ネビュラジャケット'],['shoes_comet','コメットブーツ'],['back_jetpack','ミニジェットパック'],['ears_fox','キツネ耳'],['tail_fox','キツネしっぽ'],['hair_gradient','グラデーションヘア'],['face_star','ほしフェイスペイント'],['neck_galaxy','ギャラクシースカーフ'],
+ ['horn_dragon','ドラゴンホーン'],['hat_celestial','セレスティアルハット'],['shirt_phoenix','フェニックスコート'],['shoes_starlight','スターライトシューズ'],['back_halo','ホログラムリング'],['ears_wing','フェアリーイヤー'],['tail_ribbon','リボンテイル'],['hair_prism','プリズムヘア'],['face_neon','ネオンフェイスデカール'],['back_constellation','星座マント'],['hat_rainbow','レインボークラウン'],['horn_stardragon','星竜の角'],['shirt_cosmic','コズミックアーマー'],['shoes_lightning','ライトニングブーツ'],['tail_comet','彗星テイル']
+].map(([code,name])=>({code,name}));
 function adminQuestCreatePage(){
  const token=localStorage.getItem(ADMIN_SESSION_KEY)||'';
  app.innerHTML='<div class="page-head"><div class="eyebrow">ADMINISTRATOR / QUEST BUILDER</div><h1 class="page-title">クエスト作成</h1><p>条件と報酬をドロップボックスから選び、必要な数量を指定します。</p></div><section class="card" id="questCreatePanel"><p class="muted">管理者セッションを確認しています…</p></section><div class="button-row"><a class="btn subtle" href="#admin">管理者ダッシュボードへ戻る</a><a class="btn subtle" href="#home">ホームへ</a></div>';
@@ -184,7 +190,7 @@ function adminQuestCreatePage(){
   const conditionOptions=[['draw_count','指定したおみくじを引く'],['result_count','指定した結果を引く']];
   const drawOptions='<option value="fortune">運勢おみくじ</option><option value="lucky">ギフト当たりくじ</option>';
   const resultOptions='<option value="大吉">大吉</option><option value="中吉">中吉</option><option value="小吉">小吉</option><option value="吉">吉</option><option value="末吉">末吉</option><option value="凶">凶</option><option value="大当たり">大当たり</option><option value="当たり">当たり</option><option value="ハズレ">ハズレ</option>';
-  const rewardOptions=[['extra_draw','追加抽選回数'],['theme_unlock','テーマ解放']];
+  const rewardOptions=[['extra_draw','追加抽選回数'],['theme_unlock','テーマ解放'],['accessory','アクセサリー']];
   function addCondition(){
    const card=document.createElement('article');card.className='card quest-config-row';
    card.innerHTML='<div class="button-row"><b>条件</b><button class="btn subtle removeCondition" type="button">削除</button></div><label>条件の種類<select class="conditionType">'+conditionOptions.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></label><label>対象のおみくじ<select class="conditionDraw">'+drawOptions+'</select></label><label class="conditionResultWrap" hidden>対象の結果<select class="conditionResult">'+resultOptions+'</select></label><label>必要回数・数量<input class="conditionCount" type="number" min="1" max="1000000" value="1" step="1"></label>';
@@ -202,6 +208,7 @@ function adminQuestCreatePage(){
     let options=[];
     if(type.value==='theme_unlock') options=themeDefs.map(x=>({code:x.id,name:x.name+' '+x.emoji}));
     else if(type.value==='extra_draw') options=[{code:'extra_draw',name:'追加抽選回数'}];
+    else if(type.value==='accessory') options=accessoryRewardDefs;
     const html=options.map(x=>'<option value="'+x.code+'">'+x.name+'</option>').join('');
     name.innerHTML=html;code.innerHTML=html;
    }
@@ -274,7 +281,7 @@ function questsPage(){
    const states=conditions.map(c=>{const p=progress.find(x=>x.condition_id===c.id),required=Math.max(1,Number(c.required_count)||1),count=Math.min(required,Math.max(0,Number(p?.progress_count)||0));return{count,required,done:count>=required}});
    const done=q.completion_mode==='any'?states.some(x=>x.done):states.length>0&&states.every(x=>x.done);
    const conditionHtml=conditions.map((c,i)=>{const p=states[i],draw=c.target_draw==='fortune'?'運勢おみくじ':'ギフト当たりくじ',kind=c.condition_type==='result_count'?'「'+esc(c.target_result||'')+'」を引く':'抽選する',percent=Math.min(100,Math.floor(p.count/p.required*100));return '<li class="quest-condition"><div class="section-heading"><b>'+esc(draw)+'で'+kind+'</b><span>'+p.count+' / '+p.required+'</span></div><div class="quest-progress" role="progressbar" aria-valuemin="0" aria-valuemax="'+p.required+'" aria-valuenow="'+p.count+'"><span style="width:'+percent+'%"></span></div></li>'}).join('');
-   const rewardHtml=rewards.map(r=>{const hit=granted.find(g=>g.reward_type===r.reward_type&&g.reward_code===r.reward_code),name=r.reward_type==='theme_unlock'?'テーマ解放：'+(r.reward_name||r.reward_code):'追加抽選回数';return '<li>'+esc(name)+' × '+Number(r.quantity||1)+(hit?' <span class="pill">自動付与済み</span>':'')+'</li>'}).join('');
+   const rewardHtml=rewards.map(r=>{const hit=granted.find(g=>g.reward_type===r.reward_type&&g.reward_code===r.reward_code),name=r.reward_type==='theme_unlock'?'テーマ解放：'+(r.reward_name||r.reward_code):r.reward_type==='accessory'?'アクセサリー：'+(r.reward_name||r.reward_code):'追加抽選回数';return '<li>'+esc(name)+' × '+Number(r.quantity||1)+(hit?' <span class="pill">自動付与済み</span>':'')+'</li>'}).join('');
    const allGranted=rewards.length>0&&rewards.every(r=>granted.some(g=>g.reward_type===r.reward_type&&g.reward_code===r.reward_code));
    const status=done?(allGranted?'達成・報酬付与済み':'達成'):'進行中';
    return '<article class="card quest-public-card"><div class="section-heading"><h2>'+esc(q.title)+'</h2><span class="pill">'+status+'</span></div><p>'+esc(q.description||'説明はありません。')+'</p>'+(q.has_period?'<p class="small muted">開催期間：'+esc(q.starts_at?new Date(q.starts_at).toLocaleString('ja-JP'):'未設定')+' ～ '+esc(q.ends_at?new Date(q.ends_at).toLocaleString('ja-JP'):'未設定')+'</p>':'<p class="small muted">開催期間：期限なし</p>')+'<h3>達成条件</h3><ul>'+conditionHtml+'</ul><h3>報酬</h3><ul>'+rewardHtml+'</ul>'+(done?'<p class="notice">'+(allGranted?'報酬は自動付与されています。':'達成済みです。報酬付与状態を確認中です。')+'</p>':'<p class="small muted">条件を達成すると報酬が自動付与されます。</p>')+'</article>';

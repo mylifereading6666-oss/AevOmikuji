@@ -38,7 +38,7 @@ jobs:
           for (const marker of ["character-save", "accessory-inventory", "quest-record-draw", "admin-quest-create"]) {
             if (!playerAuth.includes(marker)) throw new Error("Missing player-auth feature: " + marker);
           }
-          for (const marker of ["matchmaking-resume", "state-update", "state-poll", "last_seen_at"]) {
+          for (const marker of ["matchmaking-resume", "state-update", "state-poll", "last_seen_at", "finished_at:typeof b.finished_at"]) {
             if (!gameApi.includes(marker)) throw new Error("Missing multiplayer API feature: " + marker);
           }
           if (!config.includes("[functions.rainbow-climbers-api]") || !/\[functions\.rainbow-climbers-api\][\s\S]*?verify_jwt = false/.test(config)) {

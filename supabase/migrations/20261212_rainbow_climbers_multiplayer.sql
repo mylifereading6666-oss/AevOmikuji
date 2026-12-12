@@ -92,9 +92,9 @@ begin
   if not exists (select 1 from public.rainbow_climbers_room_players
     where room_id = v_room.id and actor_key = p_actor_key) then
     select min(candidate) into v_slot
-    from generate_series(0,v_room.capacity-1) as candidate
+    from generate_series(0,v_room.capacity-1) as gs(slot_no)
     where not exists (select 1 from public.rainbow_climbers_room_players p
-      where p.room_id=v_room.id and p.slot=candidate);
+      where p.room_id=v_room.id and p.slot=gs.slot_no);
     if v_slot is null then raise exception 'room_full'; end if;
     insert into public.rainbow_climbers_room_players
       (room_id,slot,actor_key,player_id,display_name,is_admin,is_bot)

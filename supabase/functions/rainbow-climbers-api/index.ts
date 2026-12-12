@@ -92,6 +92,85 @@ Deno.serve(async(req:Request)=>{
       });
       return response({ok:true,nickname},200,origin);
     }
+
+    if(action==="support-create"){
+      const subject=String(body.subject||"").normalize("NFKC").trim().slice(0,100);
+      const message=String(body.message||"").trim();
+      if(subject.length<2||message.length<5||message.length>3000)
+        return response({error:"invalid_support_input",detail:"件名は2文字以上、本文は5〜3000文字で入力してください。"},400,origin);
+      const created=await db("rainbow_climbers_support_requests?select=id,subject,status,created_at",{
+        method:"POST",headers:{Prefer:"return=representation"},
+        body:JSON.stringify({actor_key:user.actorKey,player_id:user.id,subject,status:"pending"}),
+      });
+      const ticket=created?.[0];
+      if(!ticket?.id)throw new Error("support_ticket_create_failed");
+      await db("rainbow_climbers_support_messages",{
+        method:"POST",headers:{Prefer:"return=minimal"},
+        body:JSON.stringify({request_id:ticket.id,sender_type:"player",actor_key:user.actorKey,message}),
+      });
+      return response({ok:true,request:ticket},200,origin);
+    }
+    if(action==="support-list"){
+      const rows=await db("rainbow_climbers_support_requests?select=id,subject,status,created_at,updated_at&actor_key=eq."+encodeURIComponent(user.actorKey)+"&order=updated_at.desc&limit=50");
+      return response({ok:true,requests:rows||[]},200,origin);
+    }
+    if(action==="support-thread"){
+      const id=String(body.request_id||"");
+      if(!/^[0-9a-f-]{36}$/i.test(id))return response({error:"invalid_request_id"},400,origin);
+      const rows=await db("rainbow_climbers_support_requests?select=id,actor_key,subject,status,created_at,updated_at&id=eq."+encodeURIComponent(id)+"&limit=1");
+      const ticket=rows?.[0];
+      if(!ticket||(!user.isAdmin&&ticket.actor_key!==user.actorKey))return response({error:"support_not_found"},404,origin);
+      const messages=await db("rainbow_climbers_support_messages?select=id,sender_type,message,created_at&request_id=eq."+encodeURIComponent(id)+"&order=created_at.asc");
+      return response({ok:true,request:ticket,messages:messages||[]},200,origin);
+    }
+    if(action==="support-additional"){
+      const id=String(body.request_id||""),message=String(body.message||"").trim();
+      if(!/^[0-9a-f-]{36}$/i.test(id)||message.length<5||message.length>3000)
+        return response({error:"invalid_support_input",detail:"本文は5〜3000文字で入力してください。"},400,origin);
+      const rows=await db("rainbow_climbers_support_requests?select=id,status&actor_key=eq."+encodeURIComponent(user.actorKey)+"&id=eq."+encodeURIComponent(id)+"&limit=1");
+      if(!rows?.length)return response({error:"support_not_found"},404,origin);
+      if(rows[0].status==="resolved")return response({error:"support_resolved",detail:"解決済みの問い合わせには追加送信できません。"},409,origin);
+      await db("rainbow_climbers_support_messages",{
+        method:"POST",headers:{Prefer:"return=minimal"},
+        body:JSON.stringify({request_id:id,sender_type:"player",actor_key:user.actorKey,message}),
+      });
+      await db("rainbow_climbers_support_requests?id=eq."+encodeURIComponent(id),{
+        method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({status:"pending",updated_at:new Date().toISOString()}),
+      });
+      return response({ok:true},200,origin);
+    }
+    if(action==="support-admin-list"){
+      if(!user.isAdmin)return response({error:"admin_required"},403,origin);
+      const rows=await db("rainbow_climbers_support_requests?select=id,actor_key,subject,status,created_at,updated_at&order=updated_at.desc&limit=100");
+      return response({ok:true,requests:rows||[]},200,origin);
+    }
+    if(action==="support-admin-reply"){
+      if(!user.isAdmin)return response({error:"admin_required"},403,origin);
+      const id=String(body.request_id||""),message=String(body.message||"").trim();
+      const nextStatus=body.status==="need_more_info"?"need_more_info":"pending";
+      if(!/^[0-9a-f-]{36}$/i.test(id)||message.length<2||message.length>3000)
+        return response({error:"invalid_support_input",detail:"返信は2〜3000文字で入力してください。"},400,origin);
+      const rows=await db("rainbow_climbers_support_requests?select=id,status&id=eq."+encodeURIComponent(id)+"&limit=1");
+      if(!rows?.length)return response({error:"support_not_found"},404,origin);
+      if(rows[0].status==="resolved")return response({error:"support_resolved",detail:"解決済みの問い合わせは変更できません。"},409,origin);
+      await db("rainbow_climbers_support_messages",{
+        method:"POST",headers:{Prefer:"return=minimal"},
+        body:JSON.stringify({request_id:id,sender_type:"admin",actor_key:user.actorKey,message}),
+      });
+      await db("rainbow_climbers_support_requests?id=eq."+encodeURIComponent(id),{
+        method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({status:nextStatus,updated_at:new Date().toISOString()}),
+      });
+      return response({ok:true},200,origin);
+    }
+    if(action==="support-admin-resolve"){
+      if(!user.isAdmin)return response({error:"admin_required"},403,origin);
+      const id=String(body.request_id||"");
+      if(!/^[0-9a-f-]{36}$/i.test(id))return response({error:"invalid_request_id"},400,origin);
+      await db("rainbow_climbers_support_requests?id=eq."+encodeURIComponent(id),{
+        method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({status:"resolved",updated_at:new Date().toISOString()}),
+      });
+      return response({ok:true},200,origin);
+    }
     if(action==="presence-heartbeat"){
       const difficulty=String(body.difficulty||"NORMAL");
       if(!["EASY","NORMAL","HARD"].includes(difficulty))return response({error:"invalid_difficulty"},400,origin);

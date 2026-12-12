@@ -29,6 +29,7 @@ async function checkGameCompatibility(){
  }catch(e){integrationCompatible=false;integrationMessage=e.message||'互換性を確認できません。';}
  finally{integrationCheckComplete=true;route();}
 }
+// v3.65: 正規表現で公開バージョンを検証し、Supabase更新案内を正しく表示する。
 const APP_VERSION='3.65',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){

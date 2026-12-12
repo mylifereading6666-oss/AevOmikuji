@@ -1,6 +1,11 @@
 # AevOmikuji
 
-## Current release — v3.50
+## Current release — v3.51
+- アクセサリーカタログ・所持品・アクセサリー補正値・抽選記録のサーバー参照権限を修正。
+- キャラクター保存・更新・削除に必要な権限を`service_role`だけに付与。`anon`／`authenticated`への直接アクセス権は追加しない。
+- SQL migration：`supabase/migrations/20261212_accessory_character_service_role_grants.sql`。Supabaseへ適用済み。
+
+## Previous release — v3.50
 - Supabaseの`player-auth`（稼働中v57）と`rainbow-climbers-api`（稼働中v16）のソースをGitHubへ同期。再デプロイ時に旧コードで機能を上書きするリスクを解消。
 - `rainbow-climbers-api`の`verify_jwt=false`をSupabase設定へ明記し、既存の独自セッション検証方式と一致させた。
 - GitHub Actionsでバックエンドソースの必須機能とJWT設定も検査。

@@ -84,7 +84,7 @@ Deno.serve(async(req:Request)=>{
     if(action==="profile-set"){
       const nickname=String(body.nickname||"").normalize("NFKC").trim();
       const length=Array.from(nickname).length;
-      if(length<2||length>16||/[\\u0000-\\u001f\\u007f]/u.test(nickname))
+      if(length<2||length>16||/[\u0000-\u001f\u007f]/u.test(nickname))
         return response({error:"nickname_invalid",detail:"ニックネームは2〜16文字で入力してください。"},400,origin);
       await db("rainbow_climbers_profiles?on_conflict=actor_key",{
         method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},

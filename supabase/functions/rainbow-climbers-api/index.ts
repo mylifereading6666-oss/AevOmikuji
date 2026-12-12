@@ -45,6 +45,13 @@ async function rpc(name:string,args:Record<string,unknown>){
   return await db("rpc/"+name,{method:"POST",body:JSON.stringify(args)});
 }
 
+async function withCharacterAppearances(payload:any,matchId:string){
+  if(!payload||!Array.isArray(payload.players))return payload;
+  const rows=await db("rainbow_climbers_match_players?select=actor_key,custom_appearance&match_id=eq."+encodeURIComponent(matchId));
+  const appearances=new Map((rows||[]).map((x:any)=>[x.actor_key,x.custom_appearance||{}]));
+  return {...payload,players:payload.players.map((p:any)=>({...p,custom_appearance:appearances.get(p.actor_key)||{}}))};
+}
+
 async function supportKeyHash(value:string){
   const bytes=await crypto.subtle.digest("SHA-256",encoder.encode(value));
   return Array.from(new Uint8Array(bytes)).map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -216,12 +223,13 @@ Deno.serve(async(req:Request)=>{
         await db("rainbow_climbers_match_players?match_id=eq."+encodeURIComponent(matchId)+
           "&actor_key=eq."+encodeURIComponent(user.actorKey),{
           method:"PATCH",headers:{Prefer:"return=minimal"},
-          body:JSON.stringify({trophy_ids:trophyIds}),
+          body:JSON.stringify({trophy_ids:trophyIds,custom_appearance:(await db("aev_omikuji_player_characters?select=appearance&player_id=eq."+encodeURIComponent(user.id)+"&is_selected=eq.true&limit=1"))?.[0]?.appearance||{}}),
         });
         const refreshed=await rpc("rainbow_climbers_match_payload",{p_match_id:matchId});
-        return response({ok:true,self_actor_key:user.actorKey,...refreshed},200,origin);
+        const enriched=await withCharacterAppearances(refreshed,matchId);
+        return response({ok:true,self_actor_key:user.actorKey,...enriched},200,origin);
       }
-      return response({ok:true,self_actor_key:user.actorKey,...payload},200,origin);
+      return response({ok:true,self_actor_key:user.actorKey,...(matchId?await withCharacterAppearances(payload,matchId):payload)},200,origin);
     }
 
     if(action==="matchmaking-resume"){
@@ -231,8 +239,9 @@ Deno.serve(async(req:Request)=>{
         const match=matches?.[0];
         if(!match||!["waiting","countdown","running"].includes(match.status))continue;
         const payload=await rpc("rainbow_climbers_match_payload",{p_match_id:match.id});
+        const enriched=await withCharacterAppearances(payload,match.id);
         const self=await db("rainbow_climbers_match_players?select=state,slot,display_name&match_id=eq."+encodeURIComponent(match.id)+"&actor_key=eq."+encodeURIComponent(user.actorKey)+"&limit=1");
-        return response({ok:true,resumed:true,self_actor_key:user.actorKey,self_state:self?.[0]?.state||null,...payload},200,origin);
+        return response({ok:true,resumed:true,self_actor_key:user.actorKey,self_state:self?.[0]?.state||null,...enriched},200,origin);
       }
       return response({ok:true,resumed:false},200,origin);
     }
@@ -241,7 +250,8 @@ Deno.serve(async(req:Request)=>{
       const payload=await rpc("rainbow_climbers_matchmaking_poll",{
         p_match_id:String(body.match_id),p_actor_key:user.actorKey,
       });
-      return response({ok:true,self_actor_key:user.actorKey,...payload},200,origin);
+      const enriched=await withCharacterAppearances(payload,String(body.match_id));
+      return response({ok:true,self_actor_key:user.actorKey,...enriched},200,origin);
     }
     if(action==="state-update"){
       const matchId=String(body.match_id||"");
@@ -266,7 +276,7 @@ Deno.serve(async(req:Request)=>{
     }
     if(action==="state-poll"){
       const matchId=String(body.match_id||"");
-      const members=await db("rainbow_climbers_match_players?select=slot,actor_key,display_name,is_admin,is_bot,trophy_ids,state,last_seen_at&match_id=eq."+encodeURIComponent(matchId)+"&order=slot.asc");
+      const members=await db("rainbow_climbers_match_players?select=slot,actor_key,display_name,is_admin,is_bot,trophy_ids,custom_appearance,state,last_seen_at&match_id=eq."+encodeURIComponent(matchId)+"&order=slot.asc");
       if(!members?.some((p:any)=>p.actor_key===user.actorKey))return response({error:"not_in_match"},403,origin);
       return response({ok:true,self_actor_key:user.actorKey,players:members},200,origin);
     }

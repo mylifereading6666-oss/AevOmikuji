@@ -41,3 +41,12 @@ jobs:
             --project-ref urlkupivhliwzdgdkygr \
             --no-verify-jwt \
             --yes
+
+      - name: Deploy RAINBOW CLIMBERS API function
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          supabase functions deploy rainbow-climbers-api \
+            --project-ref urlkupivhliwzdgdkygr \
+            --no-verify-jwt \
+            --yes

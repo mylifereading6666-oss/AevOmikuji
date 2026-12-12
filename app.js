@@ -55,10 +55,11 @@ legal:['禁止事項・法的対応','<h2>禁止事項</h2><ul><li>許可なく�
 license:['著作権・ライセンス','<h2>権利表記</h2><p>© 2026 Aev0rnJP. AevOmikujiの名称、ロゴ、文章、デザインおよび独自制作物は、別途明記がない限りAev0rnJPに帰属します。</p><h2>利用許諾</h2><p>明示的なライセンスが付与されていない素材について、無断転載・再配布・商用利用・改変公開を許諾しません。利用許諾を希望する場合は権利者へ事前に確認してください。</p><h2>第三者素材</h2><p>外部フォント等は各権利者のライセンスに従います。</p>']};
 function historyStorageKey(){const token=localStorage.getItem(AUTH_SESSION_KEY)||'',id=localStorage.getItem(THEME_ACTIVE_USER_KEY)||'';return token&&id?'aev_account_'+id+'_aevomikuji_history.v1':STORE}
 function read(){try{if(localStorage.getItem(AUTH_SESSION_KEY)&&!localStorage.getItem(THEME_ACTIVE_USER_KEY))return{fortune:[],lucky:[]};let d=JSON.parse(localStorage.getItem(historyStorageKey()));return d&&Array.isArray(d.fortune)&&Array.isArray(d.lucky)?d:{fortune:[],lucky:[]}}catch(e){return{fortune:[],lucky:[]}}}
-const BROWSER_SETTINGS_KEY='aevomikuji.browser-settings.v1';
+const BROWSER_SETTINGS_KEY='aevomikuji.browser-settings.guest.v1';
 let playerCloudSyncQueue=Promise.resolve();
-function readBrowserSettings(){try{const v=JSON.parse(localStorage.getItem(BROWSER_SETTINGS_KEY)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return{}}}
-function saveBrowserSetting(key,value){const next={...readBrowserSettings(),[key]:value};localStorage.setItem(BROWSER_SETTINGS_KEY,JSON.stringify(next));applyBrowserSettings();queuePlayerCloudSync(read());}
+function browserSettingsStorageKey(){const token=localStorage.getItem(AUTH_SESSION_KEY)||'',id=localStorage.getItem(THEME_ACTIVE_USER_KEY)||'';return token&&id?'aev_account_'+id+'_aevomikuji_browser_settings.v1':BROWSER_SETTINGS_KEY}
+function readBrowserSettings(){try{const v=JSON.parse(localStorage.getItem(browserSettingsStorageKey())||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return{}}}
+function saveBrowserSetting(key,value){const next={...readBrowserSettings(),[key]:value};localStorage.setItem(browserSettingsStorageKey(),JSON.stringify(next));applyBrowserSettings();queuePlayerCloudSync(read());}
 function applyBrowserSettings(){const reduced=!!readBrowserSettings().reduced_motion;document.documentElement.classList.toggle('aev-reduced-motion',reduced);let style=document.getElementById('aevReducedMotionStyle');if(reduced&&!style){style=document.createElement('style');style.id='aevReducedMotionStyle';style.textContent='.aev-reduced-motion *, .aev-reduced-motion *::before, .aev-reduced-motion *::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}';document.head.appendChild(style);}else if(!reduced&&style)style.remove();}
 function mergeCloudHistory(localRows,remoteRows){const map=new Map();for(const row of [...(Array.isArray(remoteRows)?remoteRows:[]),...(Array.isArray(localRows)?localRows:[])])if(row&&typeof row.id==='string')map.set(row.id,row);return [...map.values()].sort((a,b)=>String(b.iso||'').localeCompare(String(a.iso||''))).slice(0,500)}
 async function syncPlayerCloudData(token){
@@ -67,12 +68,14 @@ async function syncPlayerCloudData(token){
  if(!accountId){const session=await authRequest({action:'session'},token);accountId=session.player?.id||'';if(!accountId)throw new Error('player_id_missing');localStorage.setItem(THEME_ACTIVE_USER_KEY,accountId);}
  const remote=await authRequest({action:'player-cloud-load'},token),local=read(),guest=(()=>{try{return JSON.parse(localStorage.getItem(STORE)||'{}')}catch{return{}}})(),data=remote.data||{};
  const merged={fortune:mergeCloudHistory(mergeCloudHistory(local.fortune,data.history_fortune),guest.fortune),lucky:mergeCloudHistory(mergeCloudHistory(local.lucky,data.history_lucky),guest.lucky)};
- const settings={...(data.browser_settings||{}),...readBrowserSettings()};
+ const guestSettings=(()=>{try{return JSON.parse(localStorage.getItem(BROWSER_SETTINGS_KEY)||'{}')}catch{return{}}})();
+ const settings={...(data.browser_settings||{}),...guestSettings,...readBrowserSettings()};
  const saved=await authRequest({action:'player-cloud-sync',fortune:merged.fortune,lucky:merged.lucky,browser_settings:settings},token);
  const confirmed=saved.data||{};
  localStorage.setItem(historyStorageKey(),JSON.stringify({fortune:Array.isArray(confirmed.history_fortune)?confirmed.history_fortune:merged.fortune,lucky:Array.isArray(confirmed.history_lucky)?confirmed.history_lucky:merged.lucky}));
  localStorage.setItem(STORE,JSON.stringify({fortune:[],lucky:[]}));
- localStorage.setItem(BROWSER_SETTINGS_KEY,JSON.stringify(confirmed.browser_settings||settings));
+ localStorage.setItem(browserSettingsStorageKey(),JSON.stringify(confirmed.browser_settings||settings));
+ localStorage.setItem(BROWSER_SETTINGS_KEY,JSON.stringify({}));
  return true;
 }
 function queuePlayerCloudSync(d){

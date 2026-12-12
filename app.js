@@ -13,7 +13,7 @@ async function fetchPublicAppUpdates(){
  return rows.filter(row=>row&&row.is_published===true);
 }
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
-const INTEGRATION_VERSION='2026.12.12.8';let integrationCheckComplete=false,integrationCompatible=false,integrationMessage='';let appVersionMismatch=false,latestAppVersion='',latestAppUpdate=null;
+const INTEGRATION_VERSION='2026.12.12.9';let integrationCheckComplete=false,integrationCompatible=false,integrationMessage='';let appVersionMismatch=false,latestAppVersion='',latestAppUpdate=null;
 async function checkGameCompatibility(){
  try{
   const updates=await fetchPublicAppUpdates();
@@ -30,7 +30,7 @@ async function checkGameCompatibility(){
  finally{integrationCheckComplete=true;route();}
 }
 // v3.65: 正規表現で公開バージョンを検証し、Supabase更新案内を正しく表示する。
-const APP_VERSION='3.65',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
+const APP_VERSION='3.66',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
  const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');

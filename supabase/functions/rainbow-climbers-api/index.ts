@@ -293,9 +293,7 @@ Deno.serve(async(req:Request)=>{
         method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({state,last_seen_at:new Date().toISOString()}),
       });
       if(!rows?.length)return response({error:"not_in_match"},403,origin);
-      const host=await rpc("rainbow_climbers_elect_host",{p_match_id:matchId,p_actor_key:user.actorKey});
-      await rpc("rainbow_climbers_finalize_match",{p_match_id:matchId});
-      return response({ok:true,host_actor_key:host?.host_actor_key||null},200,origin);
+      return response({ok:true,host_actor_key:matchRows?.[0]?.host_actor_key||null},200,origin);
     }
     if(action==="state-poll"){
       const matchId=String(body.match_id||"");

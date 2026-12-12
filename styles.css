@@ -144,3 +144,7 @@ body.theme-rainbow .hero-seal{border-color:#e9d4ff;background:conic-gradient(#ff
 @media(max-width:760px){.community-stats{font-size:9px;padding:6px 7px;max-width:190px}}
 @media(max-width:520px){.community-stats{font-size:8px;padding:6px 6px;max-width:150px;letter-spacing:-.03em}}
 @media(max-width:390px){.community-stats{font-size:7px;padding:5px 5px;max-width:125px}.theme-open-button{font-size:10px}}
+
+
+/* Fortnite-style version update gate */
+.version-update-card{max-width:720px;margin:clamp(24px,8vh,80px) auto;padding:clamp(22px,5vw,42px);border:1px solid #e8c47766;background:linear-gradient(145deg,#171c35,#101326);box-shadow:0 18px 60px #0006}.version-update-card h2{font-size:clamp(22px,5vw,32px);margin:8px 0 16px}.version-update-card p{line-height:1.8}.version-update-card .update-kicker{font-size:11px;font-weight:900;letter-spacing:.2em;color:#e8c477}.version-update-card .button-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}.version-update-card button{min-height:46px}@media(max-width:520px){.version-update-card{margin:22px 12px;padding:22px}.version-update-card .button-row{flex-direction:column}.version-update-card button{width:100%}}

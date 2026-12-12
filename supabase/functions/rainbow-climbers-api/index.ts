@@ -74,6 +74,9 @@ Deno.serve(async(req:Request)=>{
     const user=await authenticate(req);
     if(!user)return response({error:"session_expired"},401,origin);
 
+    if(action==="session-check"){
+      return response({ok:true,role:user.isAdmin?"admin":"player"},200,origin);
+    }
     if(action==="presence-heartbeat"){
       await db("rainbow_climbers_presence?on_conflict=actor_key",{
         method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},

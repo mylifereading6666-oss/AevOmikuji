@@ -20,7 +20,7 @@ async function checkPublishedAevVersion(){
  finally{versionCheckComplete=true;route();}
 }
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
-// v4.0.0: AevOmikujiとRAINBOW CLIMBERSで共通リリース番号を使用する。
+// AevOmikujiはRAINBOW CLIMBERSと独立してバージョン管理する。
 const APP_VERSION='4.0.19',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){

@@ -1,12 +1,13 @@
 # AevOmikuji
 
-> Latest release: **v4.0.15** (2026-12-12) — corrected the admin collection to show only the administrator's own linked AevOmikuji account.
+> Latest release: **v4.0.16** (2026-12-12) — synchronized with RAINBOW CLIMBERS v4.0.16 administrator character support.
 
-## Current release — v4.0.15（2026-12-12）
-- 管理者専用コレクションを「自分のコレクション」に修正。管理者アカウントに紐づけた本人のAevOmikujiアカウントの所持状況だけを表示し、他ユーザーのデータは取得しない。
-- 管理者専用のサーバー処理も紐づけ済みの本人のプレイヤーIDだけを参照するよう変更。
-- AevOmikujiの既存匿名ID＋パスワードアカウントを使用。別のゲーム用アカウントやメールアドレス登録は不要。
-- 互換ID `2026.12.12.21`を維持し、RAINBOW CLIMBERS v4.0.15と同期。
+## Current release — v4.0.16（2026-12-12）
+- RAINBOW CLIMBERS v4.0.16と互換バージョンを同期。互換ID `2026.12.12.21`を維持。
+- 管理者のキャラクター作成・保存は管理者専用の保存領域を使用し、一般プレイヤーのキャラクターデータとは分離。
+
+## Previous release — v4.0.15（2026-12-12）
+- 管理者専用コレクションを「自分のコレクション」に修正。管理者に紐づけた本人のAevOmikujiアカウントの所持状況だけを表示。
 
 ## Previous release — v4.0.14（2026-12-12）
 - 管理者ダッシュボードに管理者専用コレクションボタンを追加（初版は全ユーザー表示だったため、v4.0.15で本人専用に修正）。

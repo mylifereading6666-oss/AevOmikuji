@@ -214,6 +214,19 @@ Deno.serve(async(req:Request)=>{
       }
       return response({ok:true,self_actor_key:user.actorKey,...payload},200,origin);
     }
+
+    if(action==="matchmaking-resume"){
+      const memberships=await db("rainbow_climbers_match_players?select=match_id&actor_key=eq."+encodeURIComponent(user.actorKey)+"&limit=20");
+      for(const member of memberships||[]){
+        const matches=await db("rainbow_climbers_matches?select=id,status&id=eq."+encodeURIComponent(member.match_id)+"&limit=1");
+        const match=matches?.[0];
+        if(!match||!["waiting","countdown","running"].includes(match.status))continue;
+        const payload=await rpc("rainbow_climbers_match_payload",{p_match_id:match.id});
+        const self=await db("rainbow_climbers_match_players?select=state,slot,display_name&match_id=eq."+encodeURIComponent(match.id)+"&actor_key=eq."+encodeURIComponent(user.actorKey)+"&limit=1");
+        return response({ok:true,resumed:true,self_actor_key:user.actorKey,self_state:self?.[0]?.state||null,...payload},200,origin);
+      }
+      return response({ok:true,resumed:false},200,origin);
+    }
     if(action==="matchmaking-poll"){
       if(!body.match_id)return response({error:"invalid_match"},400,origin);
       const payload=await rpc("rainbow_climbers_matchmaking_poll",{

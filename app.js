@@ -203,9 +203,10 @@ function adminQuestCreatePage(){
   }
   function addReward(){
    const card=document.createElement('article');card.className='card quest-config-row';
-   card.innerHTML='<div class="button-row"><b>報酬</b><button class="btn subtle removeReward" type="button">削除</button></div><label>報酬の種類<select class="rewardType">'+rewardOptions.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></label><label>報酬名<select class="rewardName"></select></label><label>報酬コード<select class="rewardCode"></select></label><label>付与数量<input class="rewardQuantity" type="number" min="1" max="1000000" value="1" step="1"></label>';
+   card.innerHTML='<div class="button-row"><b>報酬</b><button class="btn subtle removeReward" type="button">削除</button></div><label>報酬の種類<select class="rewardType">'+rewardOptions.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></label><label>報酬名<select class="rewardName"></select></label><label>報酬コード<select class="rewardCode"></select></label><label>付与数量<input class="rewardQuantity" type="number" min="1" max="1000000" value="1" step="1"></label><div class="duplicateRewardWrap notice" hidden><b>指定アクセサリーを既に所持している人向けの代替報酬</b><p class="small">所持していない人には通常報酬、既に所持している人にだけ下記のアクセサリーを付与します。</p><label>代替アクセサリー<select class="duplicateRewardCode"><option value="">代替報酬を設定しない</option>'+accessoryRewardDefs.map(x=>'<option value="'+x.code+'">'+x.name+'</option>').join('')+'</select></label></div>';
    rewards.appendChild(card);
    const type=card.querySelector('.rewardType'),name=card.querySelector('.rewardName'),code=card.querySelector('.rewardCode');
+   const quantity=card.querySelector('.rewardQuantity'),duplicateWrap=card.querySelector('.duplicateRewardWrap'),duplicateCode=card.querySelector('.duplicateRewardCode');
    function updateRewardOptions(){
     let options=[];
     if(type.value==='theme_unlock') options=themeDefs.map(x=>({code:x.id,name:x.name+' '+x.emoji}));
@@ -213,6 +214,9 @@ function adminQuestCreatePage(){
     else if(type.value==='accessory') options=accessoryRewardDefs;
     const html=options.map(x=>'<option value="'+x.code+'">'+x.name+'</option>').join('');
     name.innerHTML=html;code.innerHTML=html;
+    duplicateWrap.hidden=type.value!=='accessory';
+    quantity.disabled=type.value==='accessory';
+    if(type.value==='accessory')quantity.value='1';
    }
    name.onchange=()=>{code.value=name.value};
    code.onchange=()=>{name.value=code.value};
@@ -229,8 +233,8 @@ function adminQuestCreatePage(){
    if(!conditionRows.length){status.textContent='達成条件を1つ以上追加してください。';return}
    if(!rewardRows.length){status.textContent='報酬を1つ以上追加してください。';return}
    const conditionData=conditionRows.map(card=>({condition_type:card.querySelector('.conditionType').value,target_draw:card.querySelector('.conditionDraw').value,target_result:card.querySelector('.conditionType').value==='result_count'?card.querySelector('.conditionResult').value:null,required_count:Number(card.querySelector('.conditionCount').value)}));
-   const rewardData=rewardRows.map(card=>({reward_type:card.querySelector('.rewardType').value,reward_code:card.querySelector('.rewardCode').value.trim(),reward_name:card.querySelector('.rewardCode').value.trim(),quantity:Number(card.querySelector('.rewardQuantity').value)}));
-   if(conditionData.some(x=>!Number.isInteger(x.required_count)||x.required_count<1||x.required_count>1000000)||rewardData.some(x=>!Number.isInteger(x.quantity)||x.quantity<1||x.quantity>1000000||!x.reward_code)){status.textContent='条件の必要回数・報酬数量は1〜1,000,000の整数、報酬名・コードは必須です。';return}
+   const rewardData=rewardRows.map(card=>{const type=card.querySelector('.rewardType').value,code=card.querySelector('.rewardCode').value.trim(),alt=card.querySelector('.duplicateRewardCode')?.value||'';return {reward_type:type,reward_code:code,reward_name:code,quantity:type==='accessory'?1:Number(card.querySelector('.rewardQuantity').value),reward_settings:type==='accessory'&&alt?{duplicate_reward:{type:'accessory',code:alt,quantity:1}}:{}}});
+   if(conditionData.some(x=>!Number.isInteger(x.required_count)||x.required_count<1||x.required_count>1000000)||rewardData.some(x=>!Number.isInteger(x.quantity)||x.quantity<1||x.quantity>1000000||!x.reward_code||(x.reward_type==='accessory'&&x.reward_settings.duplicate_reward?.code===x.reward_code))){status.textContent='条件・報酬の設定を確認してください。アクセサリーは1種類につき1個で、代替報酬に同じアクセサリーは指定できません。';return}
    let startsAt=null,endsAt=null;
    if(hasPeriod){const a=$('#questStartsAt').value,b=$('#questEndsAt').value;if(!a||!b){status.textContent='開始日時と終了日時を入力してください。';return}startsAt=new Date(a).toISOString();endsAt=new Date(b).toISOString();if(new Date(endsAt)<=new Date(startsAt)){status.textContent='終了日時は開始日時より後にしてください。';return}}
    const save=$('#saveQuest');save.disabled=true;status.textContent='クエストと条件・報酬を保存しています…';
@@ -283,7 +287,7 @@ function questsPage(){
    const states=conditions.map(c=>{const p=progress.find(x=>x.condition_id===c.id),required=Math.max(1,Number(c.required_count)||1),count=Math.min(required,Math.max(0,Number(p?.progress_count)||0));return{count,required,done:count>=required}});
    const done=q.completion_mode==='any'?states.some(x=>x.done):states.length>0&&states.every(x=>x.done);
    const conditionHtml=conditions.map((c,i)=>{const p=states[i],draw=c.target_draw==='fortune'?'運勢おみくじ':'ギフト当たりくじ',kind=c.condition_type==='result_count'?'「'+esc(c.target_result||'')+'」を引く':'抽選する',percent=Math.min(100,Math.floor(p.count/p.required*100));return '<li class="quest-condition"><div class="section-heading"><b>'+esc(draw)+'で'+kind+'</b><span>'+p.count+' / '+p.required+'</span></div><div class="quest-progress" role="progressbar" aria-valuemin="0" aria-valuemax="'+p.required+'" aria-valuenow="'+p.count+'"><span style="width:'+percent+'%"></span></div></li>'}).join('');
-   const rewardHtml=rewards.map(r=>{const hit=granted.find(g=>g.reward_type===r.reward_type&&g.reward_code===r.reward_code),name=r.reward_type==='theme_unlock'?'テーマ解放：'+(r.reward_name||r.reward_code):r.reward_type==='accessory'?'アクセサリー：'+(r.reward_name||r.reward_code):'追加抽選回数';return '<li>'+esc(name)+' × '+Number(r.quantity||1)+(hit?' <span class="pill">自動付与済み</span>':'')+'</li>'}).join('');
+   const rewardHtml=rewards.map(r=>{const hit=granted.find(g=>g.reward_type===r.reward_type&&g.reward_code===r.reward_code),name=r.reward_type==='theme_unlock'?'テーマ解放：'+(r.reward_name||r.reward_code):r.reward_type==='accessory'?'アクセサリー：'+(r.reward_name||r.reward_code):'追加抽選回数';let detail='';if(hit?.claimed_reward_code&&hit.claimed_reward_code!==r.reward_code)detail=' <span class="pill">所持済みのため代替報酬：'+esc(hit.claimed_reward_name||hit.claimed_reward_code)+'</span>';else if(hit?.claim_status==='already_owned_no_alternative')detail=' <span class="pill">所持済みのため対象外</span>';else if(hit?.claim_status==='alternative_already_owned')detail=' <span class="pill">通常・代替報酬とも所持済み</span>';else if(hit?.claimed_reward_code)detail=' <span class="pill">付与済み</span>';return '<li>'+esc(name)+' × '+Number(r.quantity||1)+detail+'</li>'}).join('');
    const allGranted=rewards.length>0&&rewards.every(r=>granted.some(g=>g.reward_type===r.reward_type&&g.reward_code===r.reward_code));
    const status=done?(allGranted?'達成・報酬付与済み':'達成'):'進行中';
    return '<article class="card quest-public-card"><div class="section-heading"><h2>'+esc(q.title)+'</h2><span class="pill">'+status+'</span></div><p>'+esc(q.description||'説明はありません。')+'</p>'+(q.has_period?'<p class="small muted">開催期間：'+esc(q.starts_at?new Date(q.starts_at).toLocaleString('ja-JP'):'未設定')+' ～ '+esc(q.ends_at?new Date(q.ends_at).toLocaleString('ja-JP'):'未設定')+'</p>':'<p class="small muted">開催期間：期限なし</p>')+'<h3>達成条件</h3><ul>'+conditionHtml+'</ul><h3>報酬</h3><ul>'+rewardHtml+'</ul>'+(done?'<p class="notice">'+(allGranted?'報酬は自動付与されています。':'達成済みです。報酬付与状態を確認中です。')+'</p>':'<p class="small muted">条件を達成すると報酬が自動付与されます。</p>')+'</article>';
@@ -408,7 +412,7 @@ function drawPage(t){
     const newlyCompleted=(afterData.quests||[]).filter(q=>isQuestDone(q)&&!completedBefore.has(q.id));
     if(newlyCompleted.length){
      const messages=newlyCompleted.map(q=>{
-      const rewards=(q.rewards||[]).map(x=>x.reward_type==='theme_unlock'?'テーマ：'+(x.reward_name||x.reward_code):x.reward_type==='accessory'?'アクセサリー：'+(x.reward_name||x.reward_code)+' × '+x.quantity:'追加抽選回数：'+x.quantity+'回').join('、');
+      const grants=q.granted_rewards||[];const rewards=(q.rewards||[]).map(x=>{const hit=grants.find(g=>g.reward_type===x.reward_type&&g.reward_code===x.reward_code);if(x.reward_type==='accessory'){if(hit?.claimed_reward_code&&hit.claimed_reward_code!==x.reward_code)return '所持済みのため代替報酬：'+(hit.claimed_reward_name||hit.claimed_reward_code);if(hit?.claim_status==='already_owned_no_alternative')return 'アクセサリー所持済み（代替報酬なし）';return 'アクセサリー：'+(x.reward_name||x.reward_code);}return x.reward_type==='theme_unlock'?'テーマ：'+(x.reward_name||x.reward_code):'追加抽選回数：'+x.quantity+'回';}).join('、');
       return '「'+q.title+'」を達成しました！'+(rewards?'\\n報酬：'+rewards:'');
      });
      window.alert('🎉 クエスト達成！\\n\\n'+messages.join('\\n\\n'));

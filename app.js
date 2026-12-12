@@ -482,8 +482,8 @@ function drawPage(t){
    }catch(e){questRecordError=e.message||'クエスト進捗の記録に失敗しました。'}
   }
   playResultSound(t,r.result);panel.classList.add('draw-complete');
-  let left=signedIn?Number(quotaResult.remaining_count)||0:dailyRemaining(t);
-  b.disabled=!r.test&&left<=0;b.textContent=left>0?'もう一度引く（残り'+left+'回）':'本日の抽選回数終了';
+  let left=r.test?1:(signedIn?Number(quotaResult.remaining_count)||0:dailyRemaining(t));
+  b.disabled=!r.test&&left<=0;b.textContent=r.test?'テストモード：もう一度引く':(left>0?'もう一度引く（残り'+left+'回）':'本日の抽選回数終了');
   status.textContent='抽選しました：'+r.timestamp+' JST'+(r.test?'':' ／ 残り '+left+'回'+((Number(quotaResult?.bonus_remaining_count)||0)?'（配布分 '+Number(quotaResult.bonus_remaining_count)+'回）':''))+(r.themeReward?'　🎉 テーマ獲得！ '+(themeDefs.find(x=>x.id===r.themeReward)?.name||'')+' '+(themeDefs.find(x=>x.id===r.themeReward)?.emoji||''):'')+(questRecordError?' ／ クエスト記録エラー：'+questRecordError:'');
   $('#resultPanel').innerHTML=resultHtml(r)+(accessoryDrop?'<section class="notice accessory-drop"><h3>🎉 アクセサリーを獲得！</h3><p><b>'+esc(accessoryDrop.display_name)+'</b> ／ '+esc(({normal:'ノーマル',rare:'レア',super_rare:'スーパーレア',epic:'エピック',legendary:'レジェンダリー'})[accessoryDrop.rarity]||accessoryDrop.rarity)+'</p><p class="small muted">コレクションに保存しました。</p><a class="btn subtle" href="#accessories">コレクションを見る</a></section>':(accessoryCollectionComplete?'<p class="small muted">アクセサリーは全種類所持済みです。</p>':(accessoryDropError?'<p class="small muted">アクセサリー保存状態を確認できません：'+esc(accessoryDropError)+'</p>':'')));$('#resultPanel').classList.add('show');wire(r);
  };

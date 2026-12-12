@@ -1,36 +1,7 @@
 (()=>{'use strict';
-const UPDATE_FEED_URL='https://urlkupivhliwzdgdkygr.supabase.co/rest/v1/aev_app_updates';
-const UPDATE_FEED_API_KEY='sb_publishable_Hsa7Z6eelekaDsuCL1DAyQ_bDW3c-Bq';
-const UPDATE_FEED_ANON_TOKEN='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVybGt1cGl2aGxpd3pkZ2RreWdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzNzM1MDgsImV4cCI6MjExMTk0OTUwOH0.q2OCGVGqkDsxZO3zQH52CQwcjPuQM80aliBCUgQ9EJk';
-async function fetchPublicAppUpdates(){
- const response=await fetch(UPDATE_FEED_URL+'?select=app_id,app_name,version,integration_version,required_app_id,required_version,title,message,published_at,is_published&order=app_id.asc',{
-  method:'GET',cache:'no-store',
-  headers:{apikey:UPDATE_FEED_API_KEY,Authorization:'Bearer '+UPDATE_FEED_ANON_TOKEN}
- });
- if(!response.ok)throw new Error('Supabaseの更新情報を取得できません（HTTP '+response.status+'）');
- const rows=await response.json();
- if(!Array.isArray(rows))throw new Error('Supabaseの更新情報の形式が正しくありません');
- return rows.filter(row=>row&&row.is_published===true);
-}
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
-const INTEGRATION_VERSION='2026.12.12.18';let integrationCheckComplete=false,integrationCompatible=false,integrationMessage='';let appVersionMismatch=false,latestAppVersion='',latestAppUpdate=null;
-async function checkGameCompatibility(){
- try{
-  const updates=await fetchPublicAppUpdates();
-  const own=updates.find(row=>row.app_id==='aevomikuji');
-  const peer=updates.find(row=>row.app_id==='rainbow-climbers');
-  if(!own||!peer)throw new Error('Supabaseに公開中の更新情報がありません');
-  latestAppUpdate=own;
-  latestAppVersion=String(own.version||'');
-  if(!/^\d+\.\d+(?:\.\d+)?$/.test(latestAppVersion))throw new Error('AevOmikujiの公開バージョン形式が正しくありません');
-  appVersionMismatch=latestAppVersion!==APP_VERSION;
-  if(own.integration_version!==INTEGRATION_VERSION||peer.integration_version!==INTEGRATION_VERSION||own.required_app_id!==peer.app_id||own.required_version!==peer.version)throw new Error('AevOmikujiとRAINBOW CLIMBERSのSupabase互換情報が一致しません。');
-  integrationCompatible=true;
- }catch(e){integrationCompatible=false;integrationMessage=e.message||'互換性を確認できません。';}
- finally{integrationCheckComplete=true;route();}
-}
 // v4.0.0: AevOmikujiとRAINBOW CLIMBERSで共通リリース番号を使用する。
-const APP_VERSION='4.0.8',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
+const APP_VERSION='4.0.9',UPDATE_KIND='更新案内';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
  const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');
@@ -637,30 +608,11 @@ function accessoryCollectionPage(){
  }).catch(e=>{panel.innerHTML='<h2>読み込みに失敗しました</h2><p>'+esc(e.message)+'</p><button class="btn subtle" id="retryAccessoryCollection">再読み込み</button>';$('#retryAccessoryCollection').onclick=accessoryCollectionPage;});
 }
 
-async function reloadLatestAev(clearCache){
- if(clearCache==='bypass'){const u=new URL('./',location.href);u.searchParams.set('nocache',String(Date.now()));u.hash=location.hash;location.replace(u.href);return;}
- if(clearCache===true){
-  const status=$('#aevUpdateStatus');
-  try{
-   const snapshot=read();
-   localStorage.setItem(historyStorageKey(),JSON.stringify(snapshot));
-   localStorage.setItem(browserSettingsStorageKey(),JSON.stringify(readBrowserSettings()));
-   await playerCloudSyncQueue;
-   if(!('caches'in window))throw new Error('このブラウザーはCacheStorageに対応していません。キャッシュ削除を実行できませんでした。');
-   const keys=await caches.keys();
-   await Promise.all(keys.filter(k=>k.startsWith('aevomikuji-')).map(k=>caches.delete(k)));
-   const u=new URL('./',location.href);u.searchParams.set('update',String(Date.now()));u.hash=location.hash;location.replace(u.href);
-  }catch(error){if(status)status.textContent='保存またはキャッシュ削除に失敗したため、再読み込みを中止しました：'+(error?.message||'不明なエラー');}
-  return;
- }
- if(clearCache===null){location.reload();return;}
- const u=new URL('./',location.href);u.searchParams.set('update',String(Date.now()));u.hash=location.hash;location.replace(u.href);
-}
-function route(){if(!integrationCheckComplete){app.innerHTML='<section class="card section"><h2>バージョン確認中</h2><p>公開中のバージョンと互換性を確認しています…</p></section>';return;}if(appVersionMismatch){app.innerHTML='<section class="card section version-update-card"><div class="update-kicker">UPDATE REQUIRED</div><h2>最新版への更新が必要です</h2><p><strong>'+esc(latestAppUpdate?.title||'アップデートのお知らせ')+'</strong></p><p>'+esc(latestAppUpdate?.message||'最新版が公開されています。')+'</p><p>Supabase公開最新版：v'+esc(latestAppVersion)+' ／ この端末の現在のバージョン：v'+esc(APP_VERSION)+'</p><p class="small muted">更新情報はSupabaseから毎回キャッシュを使わず取得しています。アカウントや保存データは削除されません。</p><p class="small muted" id="aevUpdateStatus" aria-live="polite">キャッシュ削除を選ぶと、端末内データと保留中のクラウド同期を保存してからAevOmikuji専用キャッシュを削除します。</p><div class="button-row"><button class="btn primary" id="aevUpdateReload">最新版を読み込む</button><button class="btn subtle" id="aevBypassReload">キャッシュを使用しない再読み込み</button><button class="btn subtle" id="aevNormalReload">キャッシュに影響しない通常の再読み込み</button><button class="btn subtle" id="aevClearReload">保存してキャッシュを削除して再読み込み</button></div></section>';$('#aevUpdateReload').onclick=()=>reloadLatestAev(false);$('#aevBypassReload').onclick=()=>reloadLatestAev('bypass');$('#aevNormalReload').onclick=()=>reloadLatestAev(null);$('#aevClearReload').onclick=()=>reloadLatestAev(true);return;}if(!integrationCompatible){app.innerHTML='<section class="card section version-update-card"><div class="update-kicker">VERSION CHECK</div><h2>互換バージョンを確認できません</h2><p>'+esc(integrationMessage)+'</p><p class="small muted">AevOmikujiとRAINBOW CLIMBERSの互換バージョンが一致し、確認に成功した場合のみ利用できます。</p><button class="btn primary" id="retryIntegrationCheck">再確認</button></section>';const b=$('#retryIntegrationCheck');if(b)b.onclick=()=>{integrationCheckComplete=false;checkGameCompatibility()};return;}let k=(location.hash||'#home').slice(1);applyTheme();if(k==='home'||!k)home();else if(k==='fortune'||k==='lucky')drawPage(k);else if(k==='account')accountPage();else if(k==='accessories')accessoryCollectionPage();else if(k==='quests')questsPage();else if(k==='events')eventsInfoPage();else if(k==='support')supportPage();else if(k.startsWith('rescue/'))rescuePage();else if(k==='admin')adminPage();else if(k==='admin-test-console')adminTestConsolePage();else if(k==='admin-draw-grants')adminDrawGrantsPage();else if(k==='admin-accessory-grants')adminAccessoryGrantPage();else if(k==='admin-quest-create')adminQuestCreatePage();else if(k==='admin-events')adminEventsPage();else if(k==='admin-quests')adminQuestsPage();else if(k==='admin-resolved-support')adminResolvedSupportPage();else if(k==='fortune-history')historyPage('fortune');else if(k==='lucky-history')historyPage('lucky');else if(docs[k])docPage(k);else{location.hash='#home';return}window.scrollTo(0,0)}
+function route(){let k=(location.hash||'#home').slice(1);applyTheme();if(k==='home'||!k)home();else if(k==='fortune'||k==='lucky')drawPage(k);else if(k==='account')accountPage();else if(k==='accessories')accessoryCollectionPage();else if(k==='quests')questsPage();else if(k==='events')eventsInfoPage();else if(k==='support')supportPage();else if(k.startsWith('rescue/'))rescuePage();else if(k==='admin')adminPage();else if(k==='admin-test-console')adminTestConsolePage();else if(k==='admin-draw-grants')adminDrawGrantsPage();else if(k==='admin-accessory-grants')adminAccessoryGrantPage();else if(k==='admin-quest-create')adminQuestCreatePage();else if(k==='admin-events')adminEventsPage();else if(k==='admin-quests')adminQuestsPage();else if(k==='admin-resolved-support')adminResolvedSupportPage();else if(k==='fortune-history')historyPage('fortune');else if(k==='lucky-history')historyPage('lucky');else if(docs[k])docPage(k);else{location.hash='#home';return}window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
 const themeToggle=$('#themeConsoleToggle');if(themeToggle)themeToggle.addEventListener('click',openThemeConsole);
 applyBrowserSettings();
-checkGameCompatibility();
+
 const startupAdminSession=localStorage.getItem(ADMIN_SESSION_KEY)||'';
 const startupPlayerSession=localStorage.getItem(AUTH_SESSION_KEY)||'';
 // 管理者セッションがある場合は管理者テーマを優先して復元する。

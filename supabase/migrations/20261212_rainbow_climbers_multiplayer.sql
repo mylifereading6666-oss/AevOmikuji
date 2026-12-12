@@ -46,7 +46,7 @@ grant all on public.rainbow_climbers_rooms to service_role;
 grant all on public.rainbow_climbers_room_players to service_role;
 
 create or replace function public.rainbow_climbers_room_payload(p_room_id uuid)
-returns jsonb language sql security definer set search_path = public as $$
+returns jsonb language sql security invoker set search_path = public as $$
   select jsonb_build_object(
     'room', to_jsonb(r),
     'players', coalesce((select jsonb_agg(to_jsonb(p) order by p.slot)
@@ -58,7 +58,7 @@ create or replace function public.rainbow_climbers_join_room(
   p_actor_key text, p_player_id uuid, p_difficulty text, p_capacity integer,
   p_display_name text, p_is_admin boolean default false
 )
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security invoker set search_path = public as $$
 declare
   v_room public.rainbow_climbers_rooms%rowtype;
   v_count integer;
@@ -91,7 +91,7 @@ begin
   select count(*) into v_count from public.rainbow_climbers_room_players where room_id = v_room.id;
   if not exists (select 1 from public.rainbow_climbers_room_players
     where room_id = v_room.id and actor_key = p_actor_key) then
-    select min(candidate) into v_slot
+    select min(gs.slot_no) into v_slot
     from generate_series(0,v_room.capacity-1) as gs(slot_no)
     where not exists (select 1 from public.rainbow_climbers_room_players p
       where p.room_id=v_room.id and p.slot=gs.slot_no);
@@ -111,7 +111,7 @@ end;
 $$;
 
 create or replace function public.rainbow_climbers_refresh_room(p_room_id uuid)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security invoker set search_path = public as $$
 declare
   v_room public.rainbow_climbers_rooms%rowtype;
   v_count integer;
@@ -121,23 +121,33 @@ begin
   select * into v_room from public.rainbow_climbers_rooms where id=p_room_id for update;
   if not found then raise exception 'room_not_found'; end if;
   if v_room.status='waiting' and now()>=v_room.waiting_until then
-    select count(*) into v_count from public.rainbow_climbers_room_players where room_id=p_room_id;
-    for v_i in v_count..(v_room.capacity-1) loop
+    for v_i in
+      select gs.slot_no
+      from generate_series(0,v_room.capacity-1) as gs(slot_no)
+      where not exists (
+        select 1 from public.rainbow_climbers_room_players p
+        where p.room_id=p_room_id and p.slot=gs.slot_no
+      )
+      order by gs.slot_no
+    loop
       insert into public.rainbow_climbers_room_players
         (room_id,slot,actor_key,player_id,display_name,is_admin,is_bot)
       values (p_room_id,v_i,'bot:'||p_room_id::text||':'||v_i,null,
-        v_bot_names[((v_i-v_count)%array_length(v_bot_names,1))+1],false,true)
+        v_bot_names[(v_i % array_length(v_bot_names,1))+1],false,true)
       on conflict (room_id,slot) do nothing;
     end loop;
-    update public.rainbow_climbers_rooms set status='running',
-      countdown_until=now()+interval '3 seconds' where id=p_room_id returning * into v_room;
+    select count(*) into v_count from public.rainbow_climbers_room_players where room_id=p_room_id;
+    if v_count >= v_room.capacity then
+      update public.rainbow_climbers_rooms set status='running',
+        countdown_until=now()+interval '3 seconds' where id=p_room_id returning * into v_room;
+    end if;
   end if;
   return public.rainbow_climbers_room_payload(p_room_id);
 end;
 $$;
 
 create or replace function public.rainbow_climbers_leave_room(p_room_id uuid,p_actor_key text)
-returns boolean language plpgsql security definer set search_path = public as $$
+returns boolean language plpgsql security invoker set search_path = public as $$
 declare v_room public.rainbow_climbers_rooms%rowtype;
 begin
   select * into v_room from public.rainbow_climbers_rooms where id=p_room_id for update;

@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
 const INTEGRATION_VERSION='2026.12.12.6';let integrationCheckComplete=false,integrationCompatible=false,integrationMessage='';
 async function checkGameCompatibility(){try{const r=await fetch('https://mylifereading6666-oss.github.io/RAINBOW-CLIMBERS/integration.json?check='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('ゲームの互換性情報を取得できません');const d=await r.json();if(d.integration_version!==INTEGRATION_VERSION)throw new Error('AevOmikujiとRAINBOW CLIMBERSの互換バージョンが一致しません。両方を最新版に更新してください。');integrationCompatible=true;}catch(e){integrationCompatible=false;integrationMessage=e.message||'互換性を確認できません。';}finally{integrationCheckComplete=true;route();}}
-const APP_VERSION='3.47',UPDATE_KIND='機能改善',UPDATE_NOTE='アクセサリー重複なし・クエスト代替報酬・キャラクター3D編集を強化';
+const APP_VERSION='3.48',UPDATE_KIND='機能改善',UPDATE_NOTE='アクセサリー重複なし・クエスト代替報酬・キャラクター3D編集を強化';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
  const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');
@@ -529,12 +529,12 @@ function accessoryCollectionPage(){
   const categoryIcon={hat:'🧢',horns:'🦄',ears:'🐱',clothes:'👕',shoes:'👟',hair:'💇',back:'🪽',tail:'🦊',face:'✨',neck:'🧣'};
   const items=catalogData.accessories||[];
   const order={legendary:0,epic:1,super_rare:2,rare:3,normal:4};
-  panel.innerHTML='<div class="section-heading"><h2>アクセサリー一覧</h2><span class="pill">'+owned.size+' / '+items.length+' 種類所持</span></div><p class="small muted">次のノーマル保証まで：'+Math.max(0,10-Number(inventoryData.draws_since_normal||0))+'回以内。所持済みアクセサリーは再抽選・重複付与されません。</p><div class="formgrid"><label class="field">カテゴリー<select id="accessoryCategoryFilter"><option value="all">すべて</option>'+[...new Set(items.map(x=>x.category))].map(x=>'<option value="'+esc(x)+'">'+esc(categoryName[x]||x)+'</option>').join('')+'</select></label><label class="field">レアリティ<select id="accessoryRarityFilter"><option value="all">すべて</option>'+Object.entries(rarityName).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label></div><div class="grid" id="accessoryCollectionGrid"></div>';
-  const grid=$('#accessoryCollectionGrid'),cat=$('#accessoryCategoryFilter'),rar=$('#accessoryRarityFilter');
-  const render=()=>{const filtered=items.filter(x=>(cat.value==='all'||x.category===cat.value)&&(rar.value==='all'||x.rarity===rar.value)).sort((a,b)=>(order[a.rarity]??9)-(order[b.rarity]??9)||Number(a.sort_order||0)-Number(b.sort_order||0));
+  panel.innerHTML='<div class="section-heading"><h2>アクセサリー一覧</h2><span class="pill">'+owned.size+' / '+items.length+' 種類所持</span></div><p class="small muted">次のノーマル保証まで：'+Math.max(0,10-Number(inventoryData.draws_since_normal||0))+'回以内。所持済みアクセサリーは再抽選・重複付与されません。</p><div class="formgrid"><label class="field">カテゴリー<select id="accessoryCategoryFilter"><option value="all">すべて</option>'+[...new Set(items.map(x=>x.category))].map(x=>'<option value="'+esc(x)+'">'+esc(categoryName[x]||x)+'</option>').join('')+'</select></label><label class="field">レアリティ<select id="accessoryRarityFilter"><option value="all">すべて</option>'+Object.entries(rarityName).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label class="field">所持状態<select id="accessoryOwnedFilter"><option value="all">すべて</option><option value="owned">所持済み</option><option value="missing">未入手</option></select></label></div><div class="grid" id="accessoryCollectionGrid"></div>';
+  const grid=$('#accessoryCollectionGrid'),cat=$('#accessoryCategoryFilter'),rar=$('#accessoryRarityFilter'),ownedFilter=$('#accessoryOwnedFilter');
+  const render=()=>{const filtered=items.filter(x=>(cat.value==='all'||x.category===cat.value)&&(rar.value==='all'||x.rarity===rar.value)&&(ownedFilter.value==='all'||(ownedFilter.value==='owned'?owned.has(x.accessory_id):!owned.has(x.accessory_id)))).sort((a,b)=>(order[a.rarity]??9)-(order[b.rarity]??9)||Number(a.sort_order||0)-Number(b.sort_order||0));
    grid.innerHTML=filtered.map(x=>{const own=owned.get(x.accessory_id),source=own?.source==='quest'?'クエスト':own?.source==='fortune_draw'?'運勢おみくじ':'ギフト当たりくじ';return '<article class="card accessory-collection-card '+(own?'owned':'not-owned')+'"><div class="card-art">'+(categoryIcon[x.category]||'🎁')+'</div><div class="section-heading"><b>'+esc(x.display_name)+'</b><span class="pill">'+(own?'所持':'未入手')+'</span></div><p class="small muted">'+esc(categoryName[x.category]||x.category)+' ・ '+esc(rarityName[x.rarity]||x.rarity)+'</p>'+(own?'<p class="small">所持済み（重複なし）</p><p class="small muted">入手元：'+source+'</p>':'<p class="small muted">入手するとキャラクター編集で使用できます。</p>')+'</article>'}).join('')||( '<div class="empty">該当するアクセサリーはありません。</div>');
   };
-  cat.onchange=render;rar.onchange=render;render();
+  cat.onchange=render;rar.onchange=render;ownedFilter.onchange=render;render();
  }).catch(e=>{panel.innerHTML='<h2>読み込みに失敗しました</h2><p>'+esc(e.message)+'</p><button class="btn subtle" id="retryAccessoryCollection">再読み込み</button>';$('#retryAccessoryCollection').onclick=accessoryCollectionPage;});
 }
 

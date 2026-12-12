@@ -406,7 +406,7 @@ Deno.serve(async (req: Request) => {
 
 
     if (action === "accessory-catalog" || action === "accessory-inventory" || action === "accessory-draw" ||
-        action === "character-list" || action === "character-save" || action === "character-delete") {
+        action === "character-list" || action === "character-save" || action === "character-select" || action === "character-delete") {
       const bearer = req.headers.get("authorization") || "";
       const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
       const playerId = await verifyToken(token, "player");
@@ -465,6 +465,29 @@ Deno.serve(async (req: Request) => {
       if (action === "character-list") {
         const characters = await db("aev_omikuji_player_characters?select=id,character_name,is_selected,appearance,created_at,updated_at&player_id=eq." + encodeURIComponent(playerId) + "&order=created_at.asc");
         return response({ ok: true, characters: characters || [] }, 200, origin);
+      }
+      if (action === "character-select") {
+        const id = String(body.id || "");
+        if (id && !/^[0-9a-f-]{36}$/i.test(id)) return response({ error: "invalid_character_id" }, 400, origin);
+        let selected = null;
+        if (id) {
+          const owned = await db("aev_omikuji_player_characters?select=id,character_name,appearance&id=eq." + encodeURIComponent(id) + "&player_id=eq." + encodeURIComponent(playerId) + "&limit=1");
+          if (!owned?.length) return response({ error: "character_not_found" }, 404, origin);
+          selected = owned[0];
+        }
+        await db("aev_omikuji_player_characters?player_id=eq." + encodeURIComponent(playerId), {
+          method: "PATCH", headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ is_selected: false, updated_at: new Date().toISOString() }),
+        });
+        if (selected) {
+          const updated = await db("aev_omikuji_player_characters?id=eq." + encodeURIComponent(id) + "&player_id=eq." + encodeURIComponent(playerId) + "&select=id,character_name,appearance,is_selected", {
+            method: "PATCH", headers: { Prefer: "return=representation" },
+            body: JSON.stringify({ is_selected: true, updated_at: new Date().toISOString() }),
+          });
+          if (!updated?.length) throw new Error("character_selection_not_confirmed");
+          selected = updated[0];
+        }
+        return response({ ok: true, character: selected }, 200, origin);
       }
       if (action === "character-save") {
         const id = String(body.id || "");

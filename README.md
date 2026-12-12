@@ -1,6 +1,14 @@
 # AevOmikuji
 
-> Latest release: **v4.0.20** (2026-12-12) — startup now always fetches the published version from Supabase.
+> Latest release: **v4.0.21** (2026-12-12) — theme duplicate rewards now support alternative themes or usable draw tickets.
+
+## Current release — v4.0.21（2026-12-12）
+- クエストのテーマ報酬も、プレイヤーが同じテーマを既に所持している場合に代替報酬へ切り替え可能。
+- テーマ重複時の代替報酬は「別のテーマ」または「抽選回数券」。抽選回数券は運勢おみくじ・ギフト当たりくじ・両方から対象を選択し、数量を設定できます。
+- 代替抽選回数券は `aev_omikuji_player_bonus_draws` にサーバー保存され、通常の1回抽選と10連抽選で使用可能。両方を選択した場合は各おみくじに設定数量ずつ付与します。
+- 重複判定・代替付与・報酬ステータス更新をサーバー側で実施し、同じクエスト報酬の二重付与を防止します。
+
+## Previous release — v4.0.20（2026-12-12） — startup now always fetches the published version from Supabase.
 
 ## Current release — v4.0.20（2026-12-12）
 - 起動時に `checkPublishedAevVersion()` を必ず実行するよう修正。以前はブラウザー設定変更時の処理内からしか呼ばれておらず、通常起動では「Supabase公開最新版：取得中…」のまま止まる不具合がありました。

@@ -259,7 +259,7 @@ Deno.serve(async (req: Request) => {
             result: String(item.result || "").slice(0, 100),
             message: String(item.message || "").slice(0, 500),
             icon: String(item.icon || "").slice(0, 16),
-            themeReward: item.themeReward && typeof item.themeReward === "object" ? item.themeReward : null,
+            themeReward: typeof item.themeReward === "string" ? item.themeReward.slice(0, 40) : null,
             iso: typeof item.iso === "string" && item.iso.length <= 40 ? item.iso : null,
             timestamp: String(item.timestamp || "").slice(0, 40),
             window: String(item.window || "").slice(0, 10),

@@ -1,6 +1,10 @@
 # AevOmikuji
 
-## Current release — v4.0.3（2026-12-12）
+## Current release — v4.0.4（2026-12-12）
+- RAINBOW CLIMBERSと共通バージョンをv4.0.4、互換IDを`2026.12.12.15`へ更新。
+- LAVA CLIMBの足場間隔をキャラクター約1体分に統一したゲーム版と互換。
+
+## Previous release — v4.0.3
 - RAINBOW CLIMBERSと共通バージョンをv4.0.3、互換IDを`2026.12.12.14`へ更新。
 - 標準キャラクターの選択色がオレンジへ戻る問題と、LAVA CLIMBのカメラ追従・滑らかな視点変更を修正。
 

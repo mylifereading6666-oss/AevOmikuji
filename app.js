@@ -21,7 +21,7 @@ async function checkPublishedAevVersion(){
 }
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
 // AevOmikujiはRAINBOW CLIMBERSと独立してバージョン管理する。
-const APP_VERSION='4.0.19',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
+const APP_VERSION='4.0.20',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
  const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');
@@ -703,6 +703,8 @@ function route(){
 window.addEventListener('hashchange',route);
 const themeToggle=$('#themeConsoleToggle');if(themeToggle)themeToggle.addEventListener('click',openThemeConsole);
 applyBrowserSettings();
+// 起動時にSupabaseのAevOmikuji公開バージョンを必ず取得する。
+checkPublishedAevVersion();
 
 const startupAdminSession=localStorage.getItem(ADMIN_SESSION_KEY)||'';
 const startupPlayerSession=localStorage.getItem(AUTH_SESSION_KEY)||'';

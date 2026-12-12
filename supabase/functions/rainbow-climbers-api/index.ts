@@ -249,13 +249,13 @@ Deno.serve(async(req:Request)=>{
       const fields=["x","y","z","vy","progress"];
       const state:Record<string,unknown>={};
       for(const key of fields){const n=Number(s[key]);if(!Number.isFinite(n))return response({error:"invalid_state"},400,origin);state[key]=Math.max(-200,Math.min(200,n));}
-      state.grounded=Boolean(s.grounded);state.eliminated=Boolean(s.eliminated);state.finished=Boolean(s.finished);state.finished_at=typeof s.finished_at==="string"&&s.finished_at.length<40?s.finished_at:null;if(s.meteor&&typeof s.meteor==="object"){const m=s.meteor;state.meteor={id:Number(m.id)||0,x:Math.max(-10,Math.min(10,Number(m.x)||0)),z:Math.max(-10,Math.min(10,Number(m.z)||0)),level:Math.max(0,Math.min(40,Number(m.level)||0)),started_at:Number(m.started_at)||0,impact_at:Number(m.impact_at)||0};}
+      state.grounded=Boolean(s.grounded);state.eliminated=Boolean(s.eliminated);state.finished=Boolean(s.finished);state.finished_at=typeof s.finished_at==="string"&&s.finished_at.length<40?s.finished_at:null;if(s.ragdoll&&typeof s.ragdoll==="object"){state.ragdoll={timer:Math.max(0,Math.min(2,Number(s.ragdoll.timer)||0)),rx:Math.max(-6,Math.min(6,Number(s.ragdoll.rx)||0)),rz:Math.max(-6,Math.min(6,Number(s.ragdoll.rz)||0))};}if(s.meteor&&typeof s.meteor==="object"){const m=s.meteor;state.meteor={id:Number(m.id)||0,x:Math.max(-10,Math.min(10,Number(m.x)||0)),z:Math.max(-10,Math.min(10,Number(m.z)||0)),level:Math.max(0,Math.min(40,Number(m.level)||0)),started_at:Number(m.started_at)||0,impact_at:Number(m.impact_at)||0};}
       if(Array.isArray(s.bots))state.bots=s.bots.slice(0,9).map((b:any)=>({
         x:Number.isFinite(Number(b.x))?Math.max(-200,Math.min(200,Number(b.x))):0,
         y:Number.isFinite(Number(b.y))?Math.max(-200,Math.min(200,Number(b.y))):0,
         z:Number.isFinite(Number(b.z))?Math.max(-200,Math.min(200,Number(b.z))):0,
         progress:Number.isFinite(Number(b.progress))?Math.max(0,Math.min(100,Number(b.progress))):0,
-        fallen:Boolean(b.fallen),finished:Boolean(b.finished),
+        fallen:Boolean(b.fallen),finished:Boolean(b.finished),ragdoll:b.ragdoll&&typeof b.ragdoll==="object"?{timer:Math.max(0,Math.min(2,Number(b.ragdoll.timer)||0)),rx:Math.max(-6,Math.min(6,Number(b.ragdoll.rx)||0)),rz:Math.max(-6,Math.min(6,Number(b.ragdoll.rz)||0))}:null,
       }));
       state.updated_at=new Date().toISOString();
       const rows=await db("rainbow_climbers_match_players?match_id=eq."+encodeURIComponent(matchId)+"&actor_key=eq."+encodeURIComponent(user.actorKey),{

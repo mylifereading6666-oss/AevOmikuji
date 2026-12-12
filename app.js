@@ -22,7 +22,7 @@ async function checkGameCompatibility(){
   if(!own||!peer)throw new Error('Supabaseに公開中の更新情報がありません');
   latestAppUpdate=own;
   latestAppVersion=String(own.version||'');
-  if(!/^\\d+\\.\\d+\\.\\d+$/.test(latestAppVersion))throw new Error('AevOmikujiの公開バージョン形式が正しくありません');
+  if(!/^\d+\\.\d+\\.\d+$/.test(latestAppVersion))throw new Error('AevOmikujiの公開バージョン形式が正しくありません');
   appVersionMismatch=latestAppVersion!==APP_VERSION;
   if(own.integration_version!==INTEGRATION_VERSION||peer.integration_version!==INTEGRATION_VERSION||own.required_app_id!==peer.app_id||own.required_version!==peer.version)throw new Error('AevOmikujiとRAINBOW CLIMBERSのSupabase互換情報が一致しません。');
   integrationCompatible=true;

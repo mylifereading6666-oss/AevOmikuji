@@ -30,7 +30,7 @@ async function checkGameCompatibility(){
  finally{integrationCheckComplete=true;route();}
 }
 // v4.0.0: AevOmikujiとRAINBOW CLIMBERSで共通リリース番号を使用する。
-const APP_VERSION='4.0.14',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
+const APP_VERSION='4.0.15',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
  const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');
@@ -588,43 +588,35 @@ function adminDrawGrantsPage(){
 }
 function adminAccessoryCollectionPage(){
  const token=localStorage.getItem(ADMIN_SESSION_KEY)||'';
- app.innerHTML='<div class="page-head"><div class="eyebrow">ADMIN / ACCESSORY COLLECTION</div><h1 class="page-title">管理者専用コレクション</h1><p>全ユーザーのアクセサリー所持状況を確認できます。管理者セッションだけで開ける閲覧専用ページです。</p></div><section class="card" id="adminAccessoryCollectionPanel"><p>管理者権限を確認しています…</p></section><div class="button-row"><a class="btn subtle" href="#admin">管理者ダッシュボードへ戻る</a></div>';
+ app.innerHTML='<div class="page-head"><div class="eyebrow">ADMIN / MY ACCESSORY COLLECTION</div><h1 class="page-title">自分のコレクション</h1><p>管理者アカウントに紐づけた、ご自身のAevOmikujiアカウントのアクセサリーだけを表示します。他のユーザーの情報は取得・表示しません。</p></div><section class="card" id="adminAccessoryCollectionPanel"><p>管理者権限を確認しています…</p></section><div class="button-row"><a class="btn subtle" href="#admin">管理者ダッシュボードへ戻る</a></div>';
  const panel=$('#adminAccessoryCollectionPanel');
  if(!token){panel.innerHTML='<h2>管理者ログインが必要です</h2><a class="btn primary" href="#admin">管理者ログインへ</a>';return;}
- adminRequest({action:'admin-session'},token).then(()=>adminRequest({action:'admin-accessory-collection'},token)).then(data=>{
-  const players=Array.isArray(data.players)?data.players:[];
-  const catalog=Array.isArray(data.accessories)?data.accessories:[];
-  const inventory=Array.isArray(data.inventory)?data.inventory:[];
-  const itemMap=new Map(catalog.map(item=>[item.accessory_id,item]));
-  const ownedByPlayer=new Map();
-  for(const row of inventory){
-   if(!ownedByPlayer.has(row.player_id))ownedByPlayer.set(row.player_id,[]);
-   const item=itemMap.get(row.accessory_id);
-   if(item)ownedByPlayer.get(row.player_id).push({...row,item});
+ adminRequest({action:'admin-session'},token).then(session=>{
+  const linkedPlayerId=session.admin?.linked_player_id||'';
+  if(!linkedPlayerId){
+   panel.innerHTML='<h2>AevOmikujiアカウントが未登録です</h2><p>コレクションを表示するには、既にお持ちのAevOmikujiアカウントを管理者アカウントに一度だけ紐づけてください。</p><p class="small muted">別のゲーム用アカウントやメールアドレスは不要です。既存のおみくじアカウントのAEVユーザーIDを登録します。</p><div class="button-row"><a class="btn primary" href="#admin-accessory-grants">自分のAevOmikujiアカウントを登録</a></div>';
+   return;
   }
+  return adminRequest({action:'admin-accessory-collection'},token);
+ }).then(data=>{
+  if(!data)return;
+  const items=Array.isArray(data.accessories)?data.accessories:[];
+  const owned=new Map((Array.isArray(data.inventory)?data.inventory:[]).map(row=>[row.accessory_id,row]));
   const rarityName={normal:'ノーマル',rare:'レア',super_rare:'スーパーレア',epic:'エピック',legendary:'レジェンダリー'};
   const categoryName={hat:'帽子',horns:'角',ears:'耳',clothes:'服',shoes:'靴',hair:'髪',back:'背中',tail:'尻尾',face:'顔',neck:'首元'};
   const categoryIcon={hat:'🧢',horns:'🦄',ears:'🐱',clothes:'👕',shoes:'👟',hair:'💇',back:'🪽',tail:'🦊',face:'✨',neck:'🧣'};
-  const rarityOrder={legendary:0,epic:1,super_rare:2,rare:3,normal:4};
-  panel.innerHTML='<div class="grid"><article class="card"><span class="eyebrow">PLAYERS</span><h3>'+players.length.toLocaleString('ja-JP')+'</h3><p class="small muted">登録ユーザー</p></article><article class="card"><span class="eyebrow">ACCESSORIES</span><h3>'+catalog.length.toLocaleString('ja-JP')+'</h3><p class="small muted">有効なアクセサリー種類</p></article><article class="card"><span class="eyebrow">OWNERSHIPS</span><h3>'+inventory.length.toLocaleString('ja-JP')+'</h3><p class="small muted">所持レコード</p></article></div><div class="formgrid"><label class="field">ユーザーID末尾で検索<input id="adminCollectionSearch" type="search" placeholder="6桁のID末尾"></label><label class="field">カテゴリー<select id="adminCollectionCategory"><option value="all">すべて</option>'+[...new Set(catalog.map(x=>x.category))].map(x=>'<option value="'+esc(x)+'">'+esc(categoryName[x]||x)+'</option>').join('')+'</select></label><label class="field">レアリティ<select id="adminCollectionRarity"><option value="all">すべて</option>'+Object.entries(rarityName).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label class="field">所持状態<select id="adminCollectionOwned"><option value="all">全ユーザー</option><option value="owned">1個以上所持</option><option value="empty">未所持</option></select></label></div><p class="small muted" id="adminCollectionCount" aria-live="polite"></p><div class="stack" id="adminAccessoryUsers"></div>'+(data.truncated?'<p class="notice">所持レコードが上限に達したため、一部のみ表示しています。</p>':'');
-  const search=$('#adminCollectionSearch'),category=$('#adminCollectionCategory'),rarity=$('#adminCollectionRarity'),owned=$('#adminCollectionOwned'),list=$('#adminAccessoryUsers'),count=$('#adminCollectionCount');
+  const order={legendary:0,epic:1,super_rare:2,rare:3,normal:4};
+  panel.innerHTML='<div class="section-heading"><h2>アクセサリー一覧</h2><span class="pill">'+owned.size+' / '+items.length+' 種類所持</span></div><p class="small muted">管理者に紐づけたご自身のAevOmikujiアカウントの所持状況です。</p><div class="formgrid"><label class="field">カテゴリー<select id="adminMyCollectionCategory"><option value="all">すべて</option>'+[...new Set(items.map(x=>x.category))].map(x=>'<option value="'+esc(x)+'">'+esc(categoryName[x]||x)+'</option>').join('')+'</select></label><label class="field">レアリティ<select id="adminMyCollectionRarity"><option value="all">すべて</option>'+Object.entries(rarityName).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><label class="field">所持状態<select id="adminMyCollectionOwned"><option value="all">すべて</option><option value="owned">所持済み</option><option value="missing">未入手</option></select></label></div><div class="grid" id="adminMyAccessoryGrid"></div>'+(data.truncated?'<p class="notice">所持レコードが表示上限に達しています。</p>':'');
+  const grid=$('#adminMyAccessoryGrid'),category=$('#adminMyCollectionCategory'),rarity=$('#adminMyCollectionRarity'),ownedFilter=$('#adminMyCollectionOwned');
   const render=()=>{
-   const term=search.value.trim().toUpperCase().replace(/[^0-9A-F]/g,'');
-   const visible=players.filter(player=>{
-    const suffix=String(player.anonymous_id_suffix||'').toUpperCase();
-    const rows=ownedByPlayer.get(player.id)||[];
-    const matches=rows.filter(row=>(category.value==='all'||row.item.category===category.value)&&(rarity.value==='all'||row.item.rarity===rarity.value));
-    return (!term||suffix.includes(term))&&(owned.value==='all'||(owned.value==='owned'?rows.length>0:rows.length===0))&&(category.value==='all'&&rarity.value==='all'||matches.length>0);
-   });
-   count.textContent='表示：'+visible.length.toLocaleString('ja-JP')+' / '+players.length.toLocaleString('ja-JP')+'人';
-   list.innerHTML=visible.map((player,index)=>{
-    const rows=(ownedByPlayer.get(player.id)||[]).filter(row=>(category.value==='all'||row.item.category===category.value)&&(rarity.value==='all'||row.item.rarity===rarity.value)).sort((a,b)=>(rarityOrder[a.item.rarity]??9)-(rarityOrder[b.item.rarity]??9)||Number(a.item.sort_order||0)-Number(b.item.sort_order||0));
-    const idLabel=player.anonymous_id_suffix?'AEV-******-'+esc(player.anonymous_id_suffix):'ID末尾未登録';
-    const content=rows.length?'<div class="grid">'+rows.map(row=>'<article class="card accessory-collection-card owned"><div class="card-art">'+(categoryIcon[row.item.category]||'🎁')+'</div><b>'+esc(row.item.display_name)+'</b><p class="small muted">'+esc(categoryName[row.item.category]||row.item.category)+' ・ '+esc(rarityName[row.item.rarity]||row.item.rarity)+'</p><p class="small muted">入手元：'+esc(row.source==='quest'?'クエスト':row.source==='fortune_draw'?'運勢おみくじ':row.source==='admin'?'管理者付与':'ギフト当たりくじ')+'</p><p class="small muted">入手日時：'+esc(row.first_obtained_at?new Date(row.first_obtained_at).toLocaleString('ja-JP'):'不明')+'</p></article>').join('')+'</div>':'<p class="small muted">この条件に一致する所持アクセサリーはありません。</p>';
-    return '<article class="card"><div class="section-heading"><h2>'+idLabel+'</h2><span class="pill">'+(ownedByPlayer.get(player.id)||[]).length+' / '+catalog.length+'種類</span></div><p class="small muted">登録日：'+esc(player.created_at?new Date(player.created_at).toLocaleDateString('ja-JP'):'不明')+'</p>'+content+'</article>';
-   }).join('')||'<div class="card empty">条件に一致するユーザーはいません。</div>';
+   const filtered=items.filter(item=>(category.value==='all'||item.category===category.value)&&(rarity.value==='all'||item.rarity===rarity.value)&&(ownedFilter.value==='all'||(ownedFilter.value==='owned'?owned.has(item.accessory_id):!owned.has(item.accessory_id)))).sort((a,b)=>(order[a.rarity]??9)-(order[b.rarity]??9)||Number(a.sort_order||0)-Number(b.sort_order||0));
+   grid.innerHTML=filtered.map(item=>{
+    const own=owned.get(item.accessory_id);
+    const source=own?.source==='quest'?'クエスト':own?.source==='fortune_draw'?'運勢おみくじ':own?.source==='admin'?'管理者付与':'ギフト当たりくじ';
+    return '<article class="card accessory-collection-card '+(own?'owned':'not-owned')+'"><div class="card-art">'+(categoryIcon[item.category]||'🎁')+'</div><div class="section-heading"><b>'+esc(item.display_name)+'</b><span class="pill">'+(own?'所持':'未入手')+'</span></div><p class="small muted">'+esc(categoryName[item.category]||item.category)+' ・ '+esc(rarityName[item.rarity]||item.rarity)+'</p>'+(own?'<p class="small">所持数：'+Number(own.quantity||1)+'</p><p class="small muted">入手元：'+source+'</p><p class="small muted">入手日時：'+esc(own.first_obtained_at?new Date(own.first_obtained_at).toLocaleString('ja-JP'):'不明')+'</p>':'<p class="small muted">まだ所持していません。</p>')+'</article>';
+   }).join('')||'<div class="empty">該当するアクセサリーはありません。</div>';
   };
-  search.addEventListener('input',render);category.addEventListener('change',render);rarity.addEventListener('change',render);owned.addEventListener('change',render);render();
+  category.onchange=render;rarity.onchange=render;ownedFilter.onchange=render;render();
  }).catch(error=>{
   panel.innerHTML='<h2>コレクションを読み込めませんでした</h2><p>'+esc(error.message)+'</p><button class="btn subtle" id="retryAdminAccessoryCollection">再読み込み</button>';
   $('#retryAdminAccessoryCollection').onclick=adminAccessoryCollectionPage;

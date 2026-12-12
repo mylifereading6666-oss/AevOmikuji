@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
 const INTEGRATION_VERSION='2026.12.12.6';let integrationCheckComplete=false,integrationCompatible=false,integrationMessage='';
 async function checkGameCompatibility(){try{const r=await fetch('https://mylifereading6666-oss.github.io/RAINBOW-CLIMBERS/integration.json?check='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('ゲームの互換性情報を取得できません');const d=await r.json();if(d.integration_version!==INTEGRATION_VERSION)throw new Error('AevOmikujiとRAINBOW CLIMBERSの互換バージョンが一致しません。両方を最新版に更新してください。');integrationCompatible=true;}catch(e){integrationCompatible=false;integrationMessage=e.message||'互換性を確認できません。';}finally{integrationCheckComplete=true;route();}}
-const APP_VERSION='3.59',UPDATE_KIND='仕様整合',UPDATE_NOTE='履歴保存とバックエンド情報を更新';
+const APP_VERSION='3.60',UPDATE_KIND='機能修正',UPDATE_NOTE='アクセサリー抽選と10連報酬を修正';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
  const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');
@@ -417,11 +417,16 @@ function drawPage(t){
    if(!q.allowed){localStorage.removeItem(pendingKey);status.textContent='10連には回数券が '+Number(q.ticket_cost||10)+'枚必要です。現在の残数：'+Number(q.remaining_count||0)+'枚';await refreshQuota();return;}
    const results=[];
    for(let i=0;i<10;i++){const saved=read()[t].find(x=>x.id===keys[i]);const r=saved||draw(t,true,activeEvents,keys[i]);if(!r)throw new Error('抽選結果の作成に失敗しました。');results.push(r);}
-   const errors=[];
-   for(const r of results){try{await authRequest({action:'quest-record-draw',draw_type:t,result_code:r.result,request_key:r.id},session);try{await authRequest({action:'accessory-draw',draw_type:t,request_key:r.id},session)}catch(e){errors.push(e.message)}}catch(e){errors.push(e.message)}}
+   const errors=[],accessoryDrops=[];let accessoryCollectionComplete=false;
+   for(const r of results){
+    try{await authRequest({action:'quest-record-draw',draw_type:t,result_code:r.result,request_key:r.id},session)}catch(e){errors.push('クエスト記録：'+e.message)}
+    try{const drop=await authRequest({action:'accessory-draw',draw_type:t,request_key:r.id},session);if(drop.accessory)accessoryDrops.push({request_key:r.id,...drop.accessory});}
+    catch(e){if(e.message==='accessory_collection_complete')accessoryCollectionComplete=true;else errors.push('アクセサリー保存：'+e.message);}
+   }
    try{await syncThemeState(session,themeActivePlayerId)}catch(e){errors.push('テーマ同期：'+e.message)}
    panel.classList.remove('draw-in-progress');panel.classList.add('draw-complete');
-   $('#resultPanel').innerHTML='<section class="notice"><h2>🎉 10連抽選結果</h2><p>使用回数券：'+Number(q.consumed_count||q.ticket_cost||10)+'枚</p><ol>'+results.map(r=>'<li><b>'+esc(r.result)+'</b> — '+esc(r.message)+'</li>').join('')+'</ol></section>';
+   const accessoryByKey=new Map(accessoryDrops.map(x=>[x.request_key,x]));
+   $('#resultPanel').innerHTML='<section class="notice"><h2>🎉 10連抽選結果</h2><p>使用回数券：'+Number(q.consumed_count||q.ticket_cost||10)+'枚</p><ol>'+results.map(r=>{const drop=accessoryByKey.get(r.id);return '<li><b>'+esc(r.result)+'</b> — '+esc(r.message)+(drop?'<p class="small">🎁 アクセサリー獲得：<b>'+esc(drop.display_name)+'</b>（'+esc(drop.rarity)+'）</p>':'')+'</li>'}).join('')+'</ol>'+(accessoryCollectionComplete?'<p class="small">アクセサリーは全種類所持済みです。</p>':'')+'<p><a class="btn subtle" href="#accessories">アクセサリーコレクションを見る</a></p></section>';
    $('#resultPanel').classList.add('show');status.textContent='10連抽選が完了しました。'+(errors.length?' 一部同期エラー：'+errors.join(' / '):'');
    if(!errors.length)localStorage.removeItem(pendingKey);
    await refreshQuota();
@@ -444,9 +449,11 @@ function drawPage(t){
   let r=draw(t,approved,activeEvents,drawRequestKey);
   panel.classList.remove('draw-in-progress');symbol.classList.remove('symbol-shuffle');
   if(!r){b.disabled=false;return}
-  let accessoryDrop=null,accessoryDropError='';
+  let accessoryDrop=null,accessoryDropError='',accessoryCollectionComplete=false;
   let questRecordError='';
   if(signedIn&&!r.test){
+   try{const accessoryData=await authRequest({action:'accessory-draw',draw_type:t,request_key:r.id},session);accessoryDrop=accessoryData.accessory||null;}
+   catch(accessoryError){if(accessoryError.message==='accessory_collection_complete')accessoryCollectionComplete=true;else accessoryDropError=accessoryError.message||'アクセサリーの保存に失敗しました。'}
    try{
     const beforeData=await authRequest({action:'quest-list'},session);
     const isQuestDone=q=>{
@@ -459,8 +466,6 @@ function drawPage(t){
     };
     const completedBefore=new Set((beforeData.quests||[]).filter(isQuestDone).map(q=>q.id));
     await authRequest({action:'quest-record-draw',draw_type:t,result_code:r.result,request_key:r.id},session);
-    try{const accessoryData=await authRequest({action:'accessory-draw',draw_type:t,request_key:r.id},session);accessoryDrop=accessoryData.accessory||null;}
-    catch(accessoryError){accessoryDropError=accessoryError.message||'アクセサリーの保存に失敗しました。'}
     try{await syncThemeState(session,themeActivePlayerId)}catch(themeSyncError){console.warn('Quest reward theme sync failed:',themeSyncError)}
     const afterData=await authRequest({action:'quest-list'},session);
     const newlyCompleted=(afterData.quests||[]).filter(q=>isQuestDone(q)&&!completedBefore.has(q.id));
@@ -479,7 +484,7 @@ function drawPage(t){
   let left=signedIn?Number(quotaResult.remaining_count)||0:dailyRemaining(t);
   b.disabled=!r.test&&left<=0;b.textContent=left>0?'もう一度引く（残り'+left+'回）':'本日の抽選回数終了';
   status.textContent='抽選しました：'+r.timestamp+' JST'+(r.test?'':' ／ 残り '+left+'回'+((Number(quotaResult?.bonus_remaining_count)||0)?'（配布分 '+Number(quotaResult.bonus_remaining_count)+'回）':''))+(r.themeReward?'　🎉 テーマ獲得！ '+(themeDefs.find(x=>x.id===r.themeReward)?.name||'')+' '+(themeDefs.find(x=>x.id===r.themeReward)?.emoji||''):'')+(questRecordError?' ／ クエスト記録エラー：'+questRecordError:'');
-  $('#resultPanel').innerHTML=resultHtml(r)+(accessoryDrop?'<section class="notice accessory-drop"><h3>🎉 アクセサリーを獲得！</h3><p><b>'+esc(accessoryDrop.display_name)+'</b> ／ '+esc(({normal:'ノーマル',rare:'レア',super_rare:'スーパーレア',epic:'エピック',legendary:'レジェンダリー'})[accessoryDrop.rarity]||accessoryDrop.rarity)+'</p><p class="small muted">コレクションに保存しました。</p><a class="btn subtle" href="#accessories">コレクションを見る</a></section>':(accessoryDropError?'<p class="small muted">アクセサリー保存状態を確認できません：'+esc(accessoryDropError)+'</p>':''));$('#resultPanel').classList.add('show');wire(r);
+  $('#resultPanel').innerHTML=resultHtml(r)+(accessoryDrop?'<section class="notice accessory-drop"><h3>🎉 アクセサリーを獲得！</h3><p><b>'+esc(accessoryDrop.display_name)+'</b> ／ '+esc(({normal:'ノーマル',rare:'レア',super_rare:'スーパーレア',epic:'エピック',legendary:'レジェンダリー'})[accessoryDrop.rarity]||accessoryDrop.rarity)+'</p><p class="small muted">コレクションに保存しました。</p><a class="btn subtle" href="#accessories">コレクションを見る</a></section>':(accessoryCollectionComplete?'<p class="small muted">アクセサリーは全種類所持済みです。</p>':(accessoryDropError?'<p class="small muted">アクセサリー保存状態を確認できません：'+esc(accessoryDropError)+'</p>':'')));$('#resultPanel').classList.add('show');wire(r);
  };
  if(old)wire(old);
  if(signedIn)refreshQuota();

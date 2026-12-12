@@ -1,5 +1,7 @@
 (()=>{'use strict';
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
+const INTEGRATION_VERSION='2026.12.12.1';let integrationCheckComplete=false,integrationCompatible=false,integrationMessage='';
+async function checkGameCompatibility(){try{const r=await fetch('https://mylifereading6666-oss.github.io/RAINBOW-CLIMBERS/integration.json?check='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('ゲームの互換性情報を取得できません');const d=await r.json();if(d.integration_version!==INTEGRATION_VERSION)throw new Error('AevOmikujiとRAINBOW CLIMBERSの互換バージョンが一致しません。両方を最新版に更新してください。');integrationCompatible=true;}catch(e){integrationCompatible=false;integrationMessage=e.message||'互換性を確認できません。';}finally{integrationCheckComplete=true;route();}}
 const APP_VERSION='3.42',UPDATE_KIND='機能追加',UPDATE_NOTE='アクセサリーコレクション・アカウント保存を追加';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
@@ -504,9 +506,10 @@ function accessoryCollectionPage(){
  }).catch(e=>{panel.innerHTML='<h2>読み込みに失敗しました</h2><p>'+esc(e.message)+'</p><button class="btn subtle" id="retryAccessoryCollection">再読み込み</button>';$('#retryAccessoryCollection').onclick=accessoryCollectionPage;});
 }
 
-function route(){let k=(location.hash||'#home').slice(1);applyTheme();if(k==='home'||!k)home();else if(k==='fortune'||k==='lucky')drawPage(k);else if(k==='account')accountPage();else if(k==='accessories')accessoryCollectionPage();else if(k==='quests')questsPage();else if(k==='events')eventsInfoPage();else if(k==='support')supportPage();else if(k.startsWith('rescue/'))rescuePage();else if(k==='admin')adminPage();else if(k==='admin-test-console')adminTestConsolePage();else if(k==='admin-draw-grants')adminDrawGrantsPage();else if(k==='admin-quest-create')adminQuestCreatePage();else if(k==='admin-events')adminEventsPage();else if(k==='admin-quests')adminQuestsPage();else if(k==='admin-resolved-support')adminResolvedSupportPage();else if(k==='fortune-history')historyPage('fortune');else if(k==='lucky-history')historyPage('lucky');else if(docs[k])docPage(k);else{location.hash='#home';return}window.scrollTo(0,0)}
+function route(){if(!integrationCheckComplete||!integrationCompatible){app.innerHTML='<section class="card section"><h2>バージョン確認</h2><p>'+esc(integrationCheckComplete?integrationMessage:'RAINBOW CLIMBERSとの互換性を確認しています…')+'</p><p class="small muted">AevOmikujiとゲームの互換バージョンが一致し、確認に成功した場合のみ利用できます。</p><button class="btn primary" id="retryIntegrationCheck">再確認</button></section>';const b=$('#retryIntegrationCheck');if(b)b.onclick=()=>{integrationCheckComplete=false;checkGameCompatibility()};return;}let k=(location.hash||'#home').slice(1);applyTheme();if(k==='home'||!k)home();else if(k==='fortune'||k==='lucky')drawPage(k);else if(k==='account')accountPage();else if(k==='accessories')accessoryCollectionPage();else if(k==='quests')questsPage();else if(k==='events')eventsInfoPage();else if(k==='support')supportPage();else if(k.startsWith('rescue/'))rescuePage();else if(k==='admin')adminPage();else if(k==='admin-test-console')adminTestConsolePage();else if(k==='admin-draw-grants')adminDrawGrantsPage();else if(k==='admin-quest-create')adminQuestCreatePage();else if(k==='admin-events')adminEventsPage();else if(k==='admin-quests')adminQuestsPage();else if(k==='admin-resolved-support')adminResolvedSupportPage();else if(k==='fortune-history')historyPage('fortune');else if(k==='lucky-history')historyPage('lucky');else if(docs[k])docPage(k);else{location.hash='#home';return}window.scrollTo(0,0)}
 window.addEventListener('hashchange',route);
 const themeToggle=$('#themeConsoleToggle');if(themeToggle)themeToggle.addEventListener('click',openThemeConsole);
+checkGameCompatibility();
 const startupAdminSession=localStorage.getItem(ADMIN_SESSION_KEY)||'';
 const startupPlayerSession=localStorage.getItem(AUTH_SESSION_KEY)||'';
 // 管理者セッションがある場合は管理者テーマを優先して復元する。

@@ -78,16 +78,46 @@ Deno.serve(async(req:Request)=>{
       return response({ok:true,role:user.isAdmin?"admin":"player"},200,origin);
     }
     if(action==="presence-heartbeat"){
+      const difficulty=String(body.difficulty||"NORMAL");
+      if(!["EASY","NORMAL","HARD"].includes(difficulty))return response({error:"invalid_difficulty"},400,origin);
       await db("rainbow_climbers_presence?on_conflict=actor_key",{
         method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},
-        body:JSON.stringify({actor_key:user.actorKey,player_id:user.id,last_seen_at:new Date().toISOString()}),
+        body:JSON.stringify({actor_key:user.actorKey,player_id:user.id,selected_difficulty:difficulty,last_seen_at:new Date().toISOString()}),
       });
       return response({ok:true},200,origin);
     }
     if(action==="public-stats"){
-      const rows=await db("rainbow_climbers_presence?select=actor_key&last_seen_at=gte."+
+      const rows=await db("rainbow_climbers_presence?select=actor_key,selected_difficulty&last_seen_at=gte."+
         encodeURIComponent(new Date(Date.now()-90000).toISOString()));
-      return response({ok:true,online_count:rows.length},200,origin);
+      const counts={EASY:0,NORMAL:0,HARD:0};
+      for(const row of rows){if(counts[row.selected_difficulty]!==undefined)counts[row.selected_difficulty]++;}
+      return response({ok:true,online_count:rows.length,difficulty_counts:counts},200,origin);
+    }
+    if(action==="matchmaking-join"){
+      const difficulty=String(body.difficulty||"");
+      const capacity=Number(body.capacity);
+      if(!["EASY","NORMAL","HARD"].includes(difficulty)||![7,10].includes(capacity))
+        return response({error:"invalid_match_settings"},400,origin);
+      const displayName=user.isAdmin?"管理者":"プレイヤー";
+      const payload=await rpc("rainbow_climbers_matchmaking_join",{
+        p_actor_key:user.actorKey,p_player_id:user.id,p_difficulty:difficulty,
+        p_capacity:capacity,p_display_name:displayName,p_is_admin:user.isAdmin,
+      });
+      return response({ok:true,...payload},200,origin);
+    }
+    if(action==="matchmaking-poll"){
+      if(!body.match_id)return response({error:"invalid_match"},400,origin);
+      const payload=await rpc("rainbow_climbers_matchmaking_poll",{
+        p_match_id:String(body.match_id),p_actor_key:user.actorKey,
+      });
+      return response({ok:true,...payload},200,origin);
+    }
+    if(action==="matchmaking-leave"){
+      if(!body.match_id)return response({error:"invalid_match"},400,origin);
+      const ok=await rpc("rainbow_climbers_matchmaking_leave",{
+        p_match_id:String(body.match_id),p_actor_key:user.actorKey,
+      });
+      return response({ok:Boolean(ok)},200,origin);
     }
     if(action==="room-join"){
       const difficulty=String(body.difficulty||"");

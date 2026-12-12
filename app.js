@@ -588,31 +588,43 @@ function adminDrawGrantsPage(){
 }
 function adminAccessoryGrantPage(){
  const adminToken=localStorage.getItem(ADMIN_SESSION_KEY)||'';
- const playerToken=localStorage.getItem(AUTH_SESSION_KEY)||'';
- app.innerHTML='<div class="page-head"><div class="eyebrow">ADMIN / ACCESSORY GRANTS</div><h1 class="page-title">全アクセサリーを自分に付与</h1><p>管理者専用機能です。現在ログインしているAevOmikujiアカウントが付与先になります。</p></div><section class="card" id="adminAccessoryGrantPanel"><p>管理者セッションを確認しています…</p></section><div class="button-row"><a class="btn subtle" href="#admin">管理者ダッシュボードへ戻る</a></div>';
+ app.innerHTML='<div class="page-head"><div class="eyebrow">ADMIN / ACCESSORY GRANTS</div><h1 class="page-title">全アクセサリーを自分に付与</h1><p>管理者専用機能です。管理者アカウントに紐づけたAevOmikujiアカウントが付与先になります。</p></div><section class="card" id="adminAccessoryGrantPanel"><p>管理者セッションを確認しています…</p></section><div class="button-row"><a class="btn subtle" href="#admin">管理者ダッシュボードへ戻る</a></div>';
  const panel=$('#adminAccessoryGrantPanel');
  if(!adminToken){panel.innerHTML='<p>管理者ログインが必要です。</p><a class="btn primary" href="#admin">管理者ログイン</a>';return;}
- const renderGrant=(username)=>{
-  if(!localStorage.getItem(AUTH_SESSION_KEY)){
-   panel.innerHTML='<h2>おみくじアカウントにログインしてください</h2><p>アクセサリーは、現在ログインしているAevOmikujiアカウントに付与されます。別のゲーム用アカウントや追加の連携は必要ありません。</p><div class="button-row"><a class="btn primary" href="#account">おみくじアカウントへログイン</a></div>';
+ const renderGrant=(admin)=>{
+  const username=admin.username||'';
+  const linkedPlayerId=admin.linked_player_id||'';
+  if(!linkedPlayerId){
+   panel.innerHTML='<h2>付与先アカウントの登録</h2><p>管理者ログインは確認できました。最初の1回だけ、ご自身のAevOmikujiアカウントのAEVユーザーIDを登録してください。一般ユーザーとしての再ログインやゲーム用アカウントは不要です。</p><label for="adminSelfPlayerId">ご自身のAEVユーザーID</label><input id="adminSelfPlayerId" type="text" maxlength="33" autocomplete="off" placeholder="AEV-XXXX-XXXX-XXXX-XXXX-XXXX"><div class="button-row"><button class="btn primary" id="adminLinkSelfPlayer">このアカウントを付与先に登録</button></div><p class="small muted" id="adminAccessoryGrantStatus" role="status" aria-live="polite"></p>';
+   $('#adminLinkSelfPlayer').onclick=async()=>{
+    const button=$('#adminLinkSelfPlayer'),status=$('#adminAccessoryGrantStatus');
+    const anonymousId=($('#adminSelfPlayerId').value||'').trim().toUpperCase();
+    if(!/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(anonymousId)){status.textContent='AEVユーザーIDの形式を確認してください。';return;}
+    if(!confirm('入力したAEVユーザーIDを、この管理者アカウント自身のアクセサリー付与先として登録します。よろしいですか？'))return;
+    button.disabled=true;status.textContent='アカウントを確認しています…';
+    try{
+     await adminRequest({action:'admin-link-self-player',anonymous_id:anonymousId},adminToken);
+     const session=await adminRequest({action:'admin-session'},adminToken);
+     renderGrant(session.admin);
+    }catch(e){status.textContent=e.message==='player_not_found'?'該当するAevOmikujiアカウントが見つかりません。AEVユーザーIDを確認してください。':('登録に失敗しました：'+e.message);}
+    finally{button.disabled=false;}
+   };
    return;
   }
-  panel.innerHTML='<h2>管理者用アクセサリー付与</h2><p>管理者：<b>'+esc(username||'')+'</b></p><div class="notice"><p class="small">現在ログイン中のおみくじアカウントに、未所持のアクセサリーをすべて追加します。すでに所持しているものは重複せず、キャラクター設定も変更しません。</p></div><div class="button-row"><button class="btn primary" id="adminGrantAllAccessories">全アクセサリーを自分に付与</button></div><p class="small muted" id="adminAccessoryGrantStatus" role="status" aria-live="polite"></p>';
+  panel.innerHTML='<h2>管理者用アクセサリー付与</h2><p>管理者：<b>'+esc(username)+'</b></p><div class="notice"><p class="small">管理者アカウントに登録済みのご自身のAevOmikujiアカウントへ、未所持のアクセサリーをすべて追加します。一般ユーザーとしての同時ログインは必要ありません。すでに所持しているものは重複せず、キャラクター設定も変更しません。</p></div><div class="button-row"><button class="btn primary" id="adminGrantAllAccessories">全アクセサリーを自分に付与</button></div><p class="small muted" id="adminAccessoryGrantStatus" role="status" aria-live="polite"></p>';
   $('#adminGrantAllAccessories').onclick=async()=>{
    const button=$('#adminGrantAllAccessories'),status=$('#adminAccessoryGrantStatus');
-   const currentPlayerToken=localStorage.getItem(AUTH_SESSION_KEY)||'';
-   if(!currentPlayerToken){status.textContent='先にAevOmikujiアカウントへログインしてください。';return;}
-   if(!confirm('現在ログイン中のおみくじアカウントに、未所持のアクセサリーをすべて付与します。続行しますか？'))return;
+   if(!confirm('管理者アカウントに登録済みのご自身のAevOmikujiアカウントへ、未所持のアクセサリーをすべて付与します。続行しますか？'))return;
    button.disabled=true;status.textContent='アクセサリーを付与しています…';
    try{
-    const result=await adminRequest({action:'admin-grant-all-accessories',player_session_token:currentPlayerToken},adminToken);
+    const result=await adminRequest({action:'admin-grant-all-accessories'},adminToken);
     status.textContent='付与完了：新たに'+result.granted_count+'種類を付与しました。現在 '+result.total_count+'種類すべてを所持しています。ゲームを再読み込みしてキャラクター編集を開いてください。';
-   }catch(e){status.textContent=e.message==='player_session_required'||e.message==='player_session_expired'?'おみくじアカウントのログイン状態を確認できません。アカウント画面から再ログインしてください。':('付与に失敗しました：'+e.message);}
+   }catch(e){status.textContent='付与に失敗しました：'+e.message;}
    finally{button.disabled=false;}
   };
  };
  adminRequest({action:'admin-session'},adminToken).then(session=>{
-  renderGrant(session.admin.username);
+  renderGrant(session.admin);
  }).catch(e=>{panel.innerHTML='<p>管理者認証に失敗しました：'+esc(e.message)+'</p><a class="btn primary" href="#admin">管理者ログインへ</a>';});
 }
 function eventsInfoPage(){app.innerHTML='<div class="page-head"><div class="eyebrow">EVENT SCHEDULE</div><h1 class="page-title">確率アップイベント情報</h1><p>開催予定・開催中のイベントと、対象結果や開催期間を確認できます。</p></div><section class="card" id="publicEventList"><p class="muted">イベント情報を読み込んでいます…</p></section><div class="button-row"><a class="btn subtle" href="#home">ホームへ戻る</a></div>';const panel=$('#publicEventList');fetch(AUTH_API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'event-list'})}).then(res=>res.json().then(data=>({ok:res.ok,data}))).then(({ok,data})=>{if(!ok)throw new Error(data.error||'event_load_failed');const rows=Array.isArray(data.events)?data.events:[],now=Date.now();if(!rows.length){panel.innerHTML='<h2>現在、公開中のイベントはありません</h2><p class="small muted">開催予定または開催中のイベントが登録されると、ここに表示されます。</p>';return}panel.innerHTML='<div class="eyebrow">PUBLIC EVENTS</div><h2>イベント一覧</h2>'+rows.map(e=>{const start=Date.parse(e.starts_at),end=Date.parse(e.ends_at),live=start<=now&&end>now,targets=Array.isArray(e.target_results)&&e.target_results.length?e.target_results:[e.target_result].filter(Boolean),excluded=Array.isArray(e.excluded_results)?e.excluded_results:[],effective=targets.filter(x=>!excluded.includes(x));return '<article class="event-live-item"><div class="section-heading"><h3>'+esc(e.title)+'</h3><span class="pill">'+(live?'開催中':'開催予定')+'</span></div>'+(e.description?'<p>'+esc(e.description)+'</p>':'')+'<p><b>対象：</b>'+(e.draw_type==='fortune'?'運勢おみくじ':'ギフト当たりくじ')+'</p><p><b>確率アップ対象：</b>'+esc(effective.join('・'))+'</p><p><b>倍率：</b>'+Number(e.multiplier)+'倍</p><p class="small muted"><b>開始：</b>'+esc(new Date(e.starts_at).toLocaleString('ja-JP'))+'<br><b>終了：</b>'+esc(new Date(e.ends_at).toLocaleString('ja-JP'))+'</p></article>'}).join('')+'<p class="small muted">※開催予定のイベントは開始日時になると自動的に開催中へ切り替わります。停止中・終了済みのイベントは表示されません。</p>'}).catch(()=>{panel.innerHTML='<h2>イベント情報を読み込めませんでした</h2><p class="small muted">通信状態を確認して、ページを再読み込みしてください。</p>'})}

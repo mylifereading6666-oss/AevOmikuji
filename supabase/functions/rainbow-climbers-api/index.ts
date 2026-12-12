@@ -103,6 +103,19 @@ Deno.serve(async(req:Request)=>{
         p_actor_key:user.actorKey,p_player_id:user.id,p_difficulty:difficulty,
         p_capacity:capacity,p_display_name:displayName,p_is_admin:user.isAdmin,
       });
+      const trophyIds=Array.isArray(body.trophy_ids)
+        ? [...new Set(body.trophy_ids.map((x:unknown)=>String(x)).filter((x:string)=>/^[a-z0-9_-]{1,32}$/.test(x)))].slice(0,15)
+        : [];
+      const matchId=String(payload?.match?.id||"");
+      if(matchId){
+        await db("rainbow_climbers_match_players?match_id=eq."+encodeURIComponent(matchId)+
+          "&actor_key=eq."+encodeURIComponent(user.actorKey),{
+          method:"PATCH",headers:{Prefer:"return=minimal"},
+          body:JSON.stringify({trophy_ids:trophyIds}),
+        });
+        const refreshed=await rpc("rainbow_climbers_match_payload",{p_match_id:matchId});
+        return response({ok:true,...refreshed},200,origin);
+      }
       return response({ok:true,...payload},200,origin);
     }
     if(action==="matchmaking-poll"){

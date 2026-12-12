@@ -1095,7 +1095,7 @@ Deno.serve(async (req: Request) => {
           } else if (item.reward_type === "theme_unlock") {
             const duplicateReward=item.reward_settings?.duplicate_reward;
             const themeIds=new Set(["spring-sunny","spring-cloudy","spring-rainy","spring-snowy","spring-thunder","summer-sunny","summer-cloudy","summer-rainy","summer-snowy","summer-thunder","autumn-sunny","autumn-cloudy","autumn-rainy","autumn-snowy","autumn-thunder","winter-sunny","winter-cloudy","winter-rainy","winter-snowy","winter-thunder","golden","rainbow"]);
-            if(!themeIds.has(String(item.reward_code)))return response({error:"invalid_quest_theme_reward"},400,origin);
+            if(!themeIds.has(String(item.reward_code))||item.quantity!==1)return response({error:"invalid_quest_theme_reward"},400,origin);
             if(duplicateReward!==undefined&&duplicateReward!==null){
               if(duplicateReward.type==="theme_unlock"){
                 const code=String(duplicateReward.code||"").trim();

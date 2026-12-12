@@ -795,9 +795,21 @@ Deno.serve(async (req: Request) => {
       const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : String(body.session_token || "");
       const username = await verifyToken(token, "admin");
       if (!username) return response({ error: "session_expired" }, 401, origin);
-      const rows = await db("aev_omikuji_admins?select=username,is_enabled&username=eq." + encodeURIComponent(username) + "&limit=1");
-      if (!rows?.[0]?.is_enabled) return response({ error: "session_expired" }, 401, origin);
-      return response({ ok: true, admin: { username: rows[0].username } }, 200, origin);
+      const rows = await db("aev_omikuji_admins?select=username,is_enabled,linked_player_id,admin_aev_user_id&username=eq." + encodeURIComponent(username) + "&limit=1");
+      const admin = rows?.[0];
+      if (!admin?.is_enabled) return response({ error: "session_expired" }, 401, origin);
+      const aevUserId = String(admin.admin_aev_user_id || "").toUpperCase();
+      if (!admin.linked_player_id || !/^AEV-(?:[0-9A-F]{4}-){5}[0-9A-F]{4}$/.test(aevUserId)) {
+        return response({ error: "admin_aev_user_id_missing" }, 409, origin);
+      }
+      return response({
+        ok: true,
+        admin: {
+          username: admin.username,
+          aev_user_id: aevUserId,
+          linked_player_id: admin.linked_player_id,
+        },
+      }, 200, origin);
     }
 
 

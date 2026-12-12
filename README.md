@@ -1,8 +1,13 @@
 # AevOmikuji
 
-> Latest release: **v4.0.17** (2026-12-12) — administrator account ID is now visible in the admin dashboard.
+> Latest release: **v4.0.18** (2026-12-12) — administrators now receive their own persistent AEV user ID.
 
-## Current release — v4.0.17（2026-12-12）
+## Current release — v4.0.18（2026-12-12）
+- 管理者ログイン時に管理者専用のAEVユーザーIDを初回自動発行し、管理者アカウントへ永続保存。管理者ダッシュボードで表示・コピー可能に変更。
+- 管理者専用プレイヤーレコードを作成し、既存の管理者アクセサリー付与・コレクション機能へ接続。一般ユーザーのID発行・ログイン・データは変更なし。
+- 管理者UUIDは内部管理用として保持し、ダッシュボードには表示しない。
+
+## Previous release — v4.0.17（2026-12-12）
 - 管理者ダッシュボードに管理者アカウント固有のUUIDを表示し、コピーできるようにしました。匿名IDが存在しない管理者でも、自分の管理者IDを確認できます。
 - 管理者セッションAPIが管理者IDを返すように変更。管理者IDはプレイヤー匿名IDとは別のIDです。
 - RAINBOW CLIMBERS v4.0.17と互換バージョンを同期。互換ID `2026.12.12.21`を維持。

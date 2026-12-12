@@ -13,7 +13,7 @@ async function fetchPublicAppUpdates(){
  return rows.filter(row=>row&&row.is_published===true);
 }
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
-const INTEGRATION_VERSION='2026.12.12.10';let integrationCheckComplete=false,integrationCompatible=false,integrationMessage='';let appVersionMismatch=false,latestAppVersion='',latestAppUpdate=null;
+const INTEGRATION_VERSION='2026.12.12.11';let integrationCheckComplete=false,integrationCompatible=false,integrationMessage='';let appVersionMismatch=false,latestAppVersion='',latestAppUpdate=null;
 async function checkGameCompatibility(){
  try{
   const updates=await fetchPublicAppUpdates();
@@ -29,8 +29,8 @@ async function checkGameCompatibility(){
  }catch(e){integrationCompatible=false;integrationMessage=e.message||'互換性を確認できません。';}
  finally{integrationCheckComplete=true;route();}
 }
-// v3.66: 公開バージョン3.66形式（major.minor）と3区切り形式の両方を検証する。
-const APP_VERSION='3.67',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
+// v4.0.0: AevOmikujiとRAINBOW CLIMBERSで共通リリース番号を使用する。
+const APP_VERSION='4.0.0',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
  const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');

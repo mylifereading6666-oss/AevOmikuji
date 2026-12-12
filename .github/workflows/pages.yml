@@ -29,12 +29,12 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from "node:fs";
           const app = fs.readFileSync("app.js", "utf8");
-          const meta = JSON.parse(fs.readFileSync("integration.json", "utf8"));
+          const release = JSON.parse(fs.readFileSync("version.json", "utf8"));
           const playerAuth = fs.readFileSync("supabase/functions/player-auth/index.ts", "utf8");
           const gameApi = fs.readFileSync("supabase/functions/rainbow-climbers-api/index.ts", "utf8");
           const config = fs.readFileSync("supabase/config.toml", "utf8");
           const version = app.match(/APP_VERSION='([^']+)'/)?.[1];
-          if (!version || meta.app_version !== version || !meta.integration_version) throw new Error("Release metadata mismatch");
+          if (!version || release.version !== version) throw new Error("Release version mismatch");
           for (const marker of ["character-save", "accessory-inventory", "quest-record-draw", "admin-quest-create"]) {
             if (!playerAuth.includes(marker)) throw new Error("Missing player-auth feature: " + marker);
           }

@@ -77,6 +77,21 @@ Deno.serve(async(req:Request)=>{
     if(action==="session-check"){
       return response({ok:true,role:user.isAdmin?"admin":"player"},200,origin);
     }
+    if(action==="profile-get"){
+      const rows=await db("rainbow_climbers_profiles?select=nickname&actor_key=eq."+encodeURIComponent(user.actorKey)+"&limit=1");
+      return response({ok:true,profile:rows?.[0]||null},200,origin);
+    }
+    if(action==="profile-set"){
+      const nickname=String(body.nickname||"").normalize("NFKC").trim();
+      const length=Array.from(nickname).length;
+      if(length<2||length>16||/[\\u0000-\\u001f\\u007f]/u.test(nickname))
+        return response({error:"nickname_invalid",detail:"ニックネームは2〜16文字で入力してください。"},400,origin);
+      await db("rainbow_climbers_profiles?on_conflict=actor_key",{
+        method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},
+        body:JSON.stringify({actor_key:user.actorKey,player_id:user.id,nickname,updated_at:new Date().toISOString()}),
+      });
+      return response({ok:true,nickname},200,origin);
+    }
     if(action==="presence-heartbeat"){
       const difficulty=String(body.difficulty||"NORMAL");
       if(!["EASY","NORMAL","HARD"].includes(difficulty))return response({error:"invalid_difficulty"},400,origin);
@@ -98,7 +113,9 @@ Deno.serve(async(req:Request)=>{
       const capacity=Number(body.capacity);
       if(!["EASY","NORMAL","HARD"].includes(difficulty)||![7,10].includes(capacity))
         return response({error:"invalid_match_settings"},400,origin);
-      const displayName=user.isAdmin?"管理者":"プレイヤー";
+      const profiles=await db("rainbow_climbers_profiles?select=nickname&actor_key=eq."+encodeURIComponent(user.actorKey)+"&limit=1");
+      if(!profiles?.[0]?.nickname)return response({error:"nickname_required",detail:"ゲーム内ニックネームを先に設定してください。"},409,origin);
+      const displayName=user.isAdmin?"管理者":String(profiles[0].nickname);
       const payload=await rpc("rainbow_climbers_matchmaking_join",{
         p_actor_key:user.actorKey,p_player_id:user.id,p_difficulty:difficulty,
         p_capacity:capacity,p_display_name:displayName,p_is_admin:user.isAdmin,
@@ -114,16 +131,36 @@ Deno.serve(async(req:Request)=>{
           body:JSON.stringify({trophy_ids:trophyIds}),
         });
         const refreshed=await rpc("rainbow_climbers_match_payload",{p_match_id:matchId});
-        return response({ok:true,...refreshed},200,origin);
+        return response({ok:true,self_actor_key:user.actorKey,...refreshed},200,origin);
       }
-      return response({ok:true,...payload},200,origin);
+      return response({ok:true,self_actor_key:user.actorKey,...payload},200,origin);
     }
     if(action==="matchmaking-poll"){
       if(!body.match_id)return response({error:"invalid_match"},400,origin);
       const payload=await rpc("rainbow_climbers_matchmaking_poll",{
         p_match_id:String(body.match_id),p_actor_key:user.actorKey,
       });
-      return response({ok:true,...payload},200,origin);
+      return response({ok:true,self_actor_key:user.actorKey,...payload},200,origin);
+    }
+    if(action==="state-update"){
+      const matchId=String(body.match_id||"");
+      const s=body.state&&typeof body.state==="object"?body.state:{};
+      const fields=["x","y","z","vy","progress"];
+      const state:Record<string,unknown>={};
+      for(const key of fields){const n=Number(s[key]);if(!Number.isFinite(n))return response({error:"invalid_state"},400,origin);state[key]=Math.max(-200,Math.min(200,n));}
+      state.grounded=Boolean(s.grounded);state.eliminated=Boolean(s.eliminated);state.finished=Boolean(s.finished);
+      state.updated_at=new Date().toISOString();
+      const rows=await db("rainbow_climbers_match_players?match_id=eq."+encodeURIComponent(matchId)+"&actor_key=eq."+encodeURIComponent(user.actorKey),{
+        method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({state,last_seen_at:new Date().toISOString()}),
+      });
+      if(!rows?.length)return response({error:"not_in_match"},403,origin);
+      return response({ok:true},200,origin);
+    }
+    if(action==="state-poll"){
+      const matchId=String(body.match_id||"");
+      const members=await db("rainbow_climbers_match_players?select=slot,actor_key,display_name,is_admin,is_bot,trophy_ids,state,last_seen_at&match_id=eq."+encodeURIComponent(matchId)+"&order=slot.asc");
+      if(!members?.some((p:any)=>p.actor_key===user.actorKey))return response({error:"not_in_match"},403,origin);
+      return response({ok:true,self_actor_key:user.actorKey,players:members},200,origin);
     }
     if(action==="matchmaking-leave"){
       if(!body.match_id)return response({error:"invalid_match"},400,origin);

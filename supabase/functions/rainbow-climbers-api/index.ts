@@ -113,7 +113,7 @@ Deno.serve(async(req:Request)=>{
       if(!ticket?.id)throw new Error("support_ticket_create_failed");
       await db("rainbow_climbers_support_messages",{
         method:"POST",headers:{Prefer:"return=minimal"},
-        body:JSON.stringify({request_id:ticket.id,sender_type:"player",actor_key:user.actorKey,message}),
+        body:JSON.stringify({request_id:ticket.id,sender_type:"player",actor_key:user?.actorKey||("guest:"+ticket.id),message}),
       });
       return response({ok:true,request:ticket,access_key:accessKey},200,origin);
     }
@@ -141,7 +141,7 @@ Deno.serve(async(req:Request)=>{
       if(rows[0].status==="resolved")return response({error:"support_resolved",detail:"解決済みの問い合わせには追加送信できません。"},409,origin);
       await db("rainbow_climbers_support_messages",{
         method:"POST",headers:{Prefer:"return=minimal"},
-        body:JSON.stringify({request_id:id,sender_type:"player",actor_key:user.actorKey,message}),
+        body:JSON.stringify({request_id:id,sender_type:"player",actor_key:user?.actorKey||("guest:"+id),message}),
       });
       await db("rainbow_climbers_support_requests?id=eq."+encodeURIComponent(id),{
         method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({status:"pending",updated_at:new Date().toISOString()}),

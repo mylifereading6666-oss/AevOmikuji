@@ -238,6 +238,55 @@ Deno.serve(async (req: Request) => {
       if (!rows?.length) return response({ error: "session_expired" }, 401, origin);
       return response({ ok: true, player: { id: rows[0].id, created_at: rows[0].created_at }, session_token: await signToken(playerId) }, 200, origin);
     }
+    if (action === "player-cloud-load" || action === "player-cloud-sync") {
+      const bearer = req.headers.get("authorization") || "";
+      const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
+      const playerId = await verifyToken(token, "player");
+      if (!playerId) return response({ error: "session_expired" }, 401, origin);
+      if (action === "player-cloud-load") {
+        const rows = await db("aev_omikuji_player_cloud_data?select=history_fortune,history_lucky,browser_settings,updated_at&player_id=eq." + encodeURIComponent(playerId) + "&limit=1");
+        const data = rows?.[0] || { history_fortune: [], history_lucky: [], browser_settings: {}, updated_at: null };
+        return response({ ok: true, data }, 200, origin);
+      }
+      const sanitizeHistory = (input: unknown, type: "fortune" | "lucky") => {
+        if (!Array.isArray(input) || input.length > 500) throw new Error("invalid_history");
+        return input.slice(0, 500).map((item: any) => {
+          if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("invalid_history_item");
+          const id = String(item.id || "");
+          if (!/^[A-Za-z0-9._:-]{1,100}$/.test(id)) throw new Error("invalid_history_id");
+          return {
+            id, type,
+            result: String(item.result || "").slice(0, 100),
+            message: String(item.message || "").slice(0, 500),
+            icon: String(item.icon || "").slice(0, 16),
+            themeReward: item.themeReward && typeof item.themeReward === "object" ? item.themeReward : null,
+            iso: typeof item.iso === "string" && item.iso.length <= 40 ? item.iso : null,
+            timestamp: String(item.timestamp || "").slice(0, 40),
+            window: String(item.window || "").slice(0, 10),
+            seed: Number.isSafeInteger(Number(item.seed)) ? Number(item.seed) : 0,
+            test: Boolean(item.test),
+          };
+        });
+      };
+      const settingsInput = body.browser_settings && typeof body.browser_settings === "object" && !Array.isArray(body.browser_settings)
+        ? body.browser_settings as Record<string, unknown> : {};
+      const browserSettings: Record<string, unknown> = {};
+      if (typeof settingsInput.sound_enabled === "boolean") browserSettings.sound_enabled = settingsInput.sound_enabled;
+      if (typeof settingsInput.reduced_motion === "boolean") browserSettings.reduced_motion = settingsInput.reduced_motion;
+      if (["ja", "en", "system"].includes(String(settingsInput.language))) browserSettings.language = String(settingsInput.language);
+      if (typeof settingsInput.theme_active === "string") browserSettings.theme_active = settingsInput.theme_active.slice(0, 40);
+      if (Number.isInteger(settingsInput.history_limit)) browserSettings.history_limit = Math.max(50, Math.min(500, Number(settingsInput.history_limit)));
+      const data = await db("rpc/aev_omikuji_sync_player_cloud_data", {
+        method: "POST",
+        body: JSON.stringify({
+          p_player_id: playerId,
+          p_history_fortune: sanitizeHistory(body.fortune, "fortune"),
+          p_history_lucky: sanitizeHistory(body.lucky, "lucky"),
+          p_browser_settings: browserSettings,
+        }),
+      });
+      return response({ ok: true, data: Array.isArray(data) ? data[0] : data }, 200, origin);
+    }
 
 
     if (action === "ten-draw-quota") {

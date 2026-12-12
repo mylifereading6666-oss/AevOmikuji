@@ -247,11 +247,13 @@ Deno.serve(async(req:Request)=>{
     }
     if(action==="matchmaking-poll"){
       if(!body.match_id)return response({error:"invalid_match"},400,origin);
+      const matchId=String(body.match_id);
       const payload=await rpc("rainbow_climbers_matchmaking_poll",{
-        p_match_id:String(body.match_id),p_actor_key:user.actorKey,
+        p_match_id:matchId,p_actor_key:user.actorKey,
       });
-      const enriched=await withCharacterAppearances(payload,String(body.match_id));
-      return response({ok:true,self_actor_key:user.actorKey,...enriched},200,origin);
+      const host=await rpc("rainbow_climbers_elect_host",{p_match_id:matchId,p_actor_key:user.actorKey});
+      const enriched=await withCharacterAppearances(payload,matchId);
+      return response({ok:true,self_actor_key:user.actorKey,host_actor_key:host?.host_actor_key||null,...enriched},200,origin);
     }
     if(action==="state-update"){
       const matchId=String(body.match_id||"");
@@ -259,8 +261,26 @@ Deno.serve(async(req:Request)=>{
       const fields=["x","y","z","vy","progress"];
       const state:Record<string,unknown>={};
       for(const key of fields){const n=Number(s[key]);if(!Number.isFinite(n))return response({error:"invalid_state"},400,origin);state[key]=Math.max(-200,Math.min(200,n));}
-      state.grounded=Boolean(s.grounded);state.eliminated=Boolean(s.eliminated);state.finished=Boolean(s.finished);state.finished_at=typeof s.finished_at==="string"&&s.finished_at.length<40?s.finished_at:null;if(s.ragdoll&&typeof s.ragdoll==="object"){state.ragdoll={timer:Math.max(0,Math.min(2,Number(s.ragdoll.timer)||0)),rx:Math.max(-6,Math.min(6,Number(s.ragdoll.rx)||0)),rz:Math.max(-6,Math.min(6,Number(s.ragdoll.rz)||0))};}if(s.meteor&&typeof s.meteor==="object"){const m=s.meteor;state.meteor={id:Number(m.id)||0,x:Math.max(-10,Math.min(10,Number(m.x)||0)),z:Math.max(-10,Math.min(10,Number(m.z)||0)),level:Math.max(0,Math.min(40,Number(m.level)||0)),started_at:Number(m.started_at)||0,impact_at:Number(m.impact_at)||0};}
-      if(Array.isArray(s.bots))state.bots=s.bots.slice(0,9).map((b:any)=>({
+      const previous=await db("rainbow_climbers_match_players?select=state,last_seen_at,slot&match_id=eq."+encodeURIComponent(matchId)+"&actor_key=eq."+encodeURIComponent(user.actorKey)+"&limit=1");
+      if(!previous?.length)return response({error:"not_in_match"},403,origin);
+      const prior=previous[0].state||{},elapsed=Math.max(.1,Math.min(10,(Date.now()-(Date.parse(previous[0].last_seen_at||"")||Date.now()))/1000));
+      const priorProgress=Math.max(0,Math.min(100,Number(prior.progress)||0)),nextProgress=Math.max(0,Math.min(100,Number(state.progress)||0));
+      const matchRows=await db("rainbow_climbers_matches?select=host_actor_key&id=eq."+encodeURIComponent(matchId)+"&limit=1");
+      const isHost=matchRows?.[0]?.host_actor_key===user.actorKey;
+      if(prior.finished||prior.eliminated){
+        if(!isHost||!Array.isArray(s.bots))return response({error:"player_state_locked"},409,origin);
+        Object.assign(state,prior);
+      }else{
+        if(nextProgress<priorProgress-2||nextProgress>priorProgress+35*elapsed+5)return response({error:"state_progress_out_of_range"},409,origin);
+        if(Boolean(s.finished)&&nextProgress<95)return response({error:"finish_progress_invalid"},409,origin);
+        state.progress=nextProgress;
+        state.grounded=Boolean(s.grounded);state.eliminated=Boolean(s.eliminated);state.finished=Boolean(s.finished);
+        state.finished_at=state.finished?String(prior.finished_at||new Date().toISOString()):null;
+      }
+      if(s.ragdoll&&typeof s.ragdoll==="object"){state.ragdoll={timer:Math.max(0,Math.min(2,Number(s.ragdoll.timer)||0)),rx:Math.max(-6,Math.min(6,Number(s.ragdoll.rx)||0)),rz:Math.max(-6,Math.min(6,Number(s.ragdoll.rz)||0))};}if(s.meteor&&typeof s.meteor==="object"){const m=s.meteor;state.meteor={id:Number(m.id)||0,x:Math.max(-10,Math.min(10,Number(m.x)||0)),z:Math.max(-10,Math.min(10,Number(m.z)||0)),level:Math.max(0,Math.min(40,Number(m.level)||0)),started_at:Number(m.started_at)||0,impact_at:Number(m.impact_at)||0};}
+      if(Array.isArray(s.bots)){
+        if(!isHost)return response({error:"host_only_bot_state"},403,origin);
+        state.bots=s.bots.slice(0,9).map((b:any)=>({
         x:Number.isFinite(Number(b.x))?Math.max(-200,Math.min(200,Number(b.x))):0,
         y:Number.isFinite(Number(b.y))?Math.max(-200,Math.min(200,Number(b.y))):0,
         z:Number.isFinite(Number(b.z))?Math.max(-200,Math.min(200,Number(b.z))):0,
@@ -272,13 +292,21 @@ Deno.serve(async(req:Request)=>{
         method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({state,last_seen_at:new Date().toISOString()}),
       });
       if(!rows?.length)return response({error:"not_in_match"},403,origin);
-      return response({ok:true},200,origin);
+      const host=await rpc("rainbow_climbers_elect_host",{p_match_id:matchId,p_actor_key:user.actorKey});
+      await rpc("rainbow_climbers_finalize_match",{p_match_id:matchId});
+      return response({ok:true,host_actor_key:host?.host_actor_key||null},200,origin);
     }
     if(action==="state-poll"){
       const matchId=String(body.match_id||"");
       const members=await db("rainbow_climbers_match_players?select=slot,actor_key,display_name,is_admin,is_bot,trophy_ids,custom_appearance,state,last_seen_at&match_id=eq."+encodeURIComponent(matchId)+"&order=slot.asc");
       if(!members?.some((p:any)=>p.actor_key===user.actorKey))return response({error:"not_in_match"},403,origin);
-      return response({ok:true,self_actor_key:user.actorKey,players:members},200,origin);
+      await db("rainbow_climbers_match_players?match_id=eq."+encodeURIComponent(matchId)+"&actor_key=eq."+encodeURIComponent(user.actorKey),{
+        method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({last_seen_at:new Date().toISOString()}),
+      });
+      const host=await rpc("rainbow_climbers_elect_host",{p_match_id:matchId,p_actor_key:user.actorKey});
+      await rpc("rainbow_climbers_finalize_match",{p_match_id:matchId});
+      const matches=await db("rainbow_climbers_matches?select=id,status,state,host_actor_key&id=eq."+encodeURIComponent(matchId)+"&limit=1");
+      return response({ok:true,self_actor_key:user.actorKey,players:members,host_actor_key:host?.host_actor_key||null,match:matches?.[0]||null},200,origin);
     }
     if(action==="matchmaking-leave"){
       if(!body.match_id)return response({error:"invalid_match"},400,origin);

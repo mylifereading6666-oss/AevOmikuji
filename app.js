@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
 const INTEGRATION_VERSION='2026.12.12.1';let integrationCheckComplete=false,integrationCompatible=false,integrationMessage='';
 async function checkGameCompatibility(){try{const r=await fetch('https://mylifereading6666-oss.github.io/RAINBOW-CLIMBERS/integration.json?check='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('ゲームの互換性情報を取得できません');const d=await r.json();if(d.integration_version!==INTEGRATION_VERSION)throw new Error('AevOmikujiとRAINBOW CLIMBERSの互換バージョンが一致しません。両方を最新版に更新してください。');integrationCompatible=true;}catch(e){integrationCompatible=false;integrationMessage=e.message||'互換性を確認できません。';}finally{integrationCheckComplete=true;route();}}
-const APP_VERSION='3.42',UPDATE_KIND='機能追加',UPDATE_NOTE='アクセサリーコレクション・アカウント保存を追加';
+const APP_VERSION='3.43',UPDATE_KIND='機能改善',UPDATE_NOTE='アクセサリー付与の重複防止・クエスト報酬の数量管理を改善';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
  const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');
@@ -385,12 +385,12 @@ function drawPage(t){
   panel.classList.remove('draw-in-progress');symbol.classList.remove('symbol-shuffle');
   if(!r){b.disabled=false;return}
   let accessoryDrop=null,accessoryDropError='';
-  if(signedIn){
+  if(signedIn&&!r.test){
    try{const accessoryData=await authRequest({action:'accessory-draw',draw_type:t,request_key:r.id},session);accessoryDrop=accessoryData.accessory||null;}
    catch(e){accessoryDropError=e.message||'アクセサリーの保存に失敗しました。'}
   }
   let questRecordError='';
-  if(signedIn){
+  if(signedIn&&!r.test){
    try{
     const beforeData=await authRequest({action:'quest-list'},session);
     const isQuestDone=q=>{
@@ -408,7 +408,7 @@ function drawPage(t){
     const newlyCompleted=(afterData.quests||[]).filter(q=>isQuestDone(q)&&!completedBefore.has(q.id));
     if(newlyCompleted.length){
      const messages=newlyCompleted.map(q=>{
-      const rewards=(q.rewards||[]).map(x=>(x.reward_type==='theme_unlock'?'テーマ：'+(x.reward_name||x.reward_code):'追加抽選回数：'+x.quantity+'回')).join('、');
+      const rewards=(q.rewards||[]).map(x=>x.reward_type==='theme_unlock'?'テーマ：'+(x.reward_name||x.reward_code):x.reward_type==='accessory'?'アクセサリー：'+(x.reward_name||x.reward_code)+' × '+x.quantity:'追加抽選回数：'+x.quantity+'回').join('、');
       return '「'+q.title+'」を達成しました！'+(rewards?'\\n報酬：'+rewards:'');
      });
      window.alert('🎉 クエスト達成！\\n\\n'+messages.join('\\n\\n'));

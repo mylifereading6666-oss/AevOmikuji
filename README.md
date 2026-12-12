@@ -1,9 +1,10 @@
-> Latest release: **v4.0.13** (2026-12-12) — synchronized race completion behavior with RAINBOW CLIMBERS.
+> Latest release: **v4.0.14** (2026-12-12) — added an admin-only, all-player accessory collection viewer.
 
-## Current release — v4.0.13（2026-12-12）
-- RAINBOW CLIMBERSのBOTマッチ・オンライン対戦におけるレース終了・観戦・順位確定ルールを統一。
-- 全参加者がゴールまたは脱落するまで試合を継続し、全員終了後に最終順位を表示。
-- 共通バージョンをv4.0.13、互換IDを`2026.12.12.21`へ更新。
+## Current release — v4.0.14（2026-12-12）
+- 管理者ダッシュボードに「コレクション確認」ボタンを追加。クエスト一覧と同様に管理者専用ページを開けます。
+- 管理者専用コレクションで、全ユーザーのアクセサリー所持状況・入手元・入手日時を確認可能。ユーザーIDは末尾6桁だけを表示し、全件を管理者セッションでサーバー側認証して取得。
+- 一般ユーザー用コレクションは従来どおりプレイヤーアカウント認証のまま維持。管理者自身のプレイヤーID登録やゲーム用アカウントは不要。
+- 互換IDは維持（`2026.12.12.21`）。RAINBOW CLIMBERS側の必要AevOmikujiバージョンをv4.0.14へ更新。
 
 # AevOmikuji
 

@@ -1,16 +1,17 @@
-> Latest release: **v4.0.14** (2026-12-12) — added an admin-only, all-player accessory collection viewer.
-
-## Current release — v4.0.14（2026-12-12）
-- 管理者ダッシュボードに「コレクション確認」ボタンを追加。クエスト一覧と同様に管理者専用ページを開けます。
-- 管理者専用コレクションで、全ユーザーのアクセサリー所持状況・入手元・入手日時を確認可能。ユーザーIDは末尾6桁だけを表示し、全件を管理者セッションでサーバー側認証して取得。
-- 一般ユーザー用コレクションは従来どおりプレイヤーアカウント認証のまま維持。管理者自身のプレイヤーID登録やゲーム用アカウントは不要。
-- 互換IDは維持（`2026.12.12.21`）。RAINBOW CLIMBERS側の必要AevOmikujiバージョンをv4.0.14へ更新。
-
 # AevOmikuji
 
-> Latest release: **v4.0.12** (2026-12-12) — added direct links between both apps on compatibility notices.
+> Latest release: **v4.0.15** (2026-12-12) — corrected the admin collection to show only the administrator's own linked AevOmikuji account.
 
-## Current release — v4.0.12（2026-12-12）
+## Current release — v4.0.15（2026-12-12）
+- 管理者専用コレクションを「自分のコレクション」に修正。管理者アカウントに紐づけた本人のAevOmikujiアカウントの所持状況だけを表示し、他ユーザーのデータは取得しない。
+- 管理者専用のサーバー処理も紐づけ済みの本人のプレイヤーIDだけを参照するよう変更。
+- AevOmikujiの既存匿名ID＋パスワードアカウントを使用。別のゲーム用アカウントやメールアドレス登録は不要。
+- 互換ID `2026.12.12.21`を維持し、RAINBOW CLIMBERS v4.0.15と同期。
+
+## Previous release — v4.0.14（2026-12-12）
+- 管理者ダッシュボードに管理者専用コレクションボタンを追加（初版は全ユーザー表示だったため、v4.0.15で本人専用に修正）。
+
+## Previous release — v4.0.12（2026-12-12）
 - RAINBOW CLIMBERSのBOT同士の物理衝突を無効化。スタート直後や狭い足場でBOT同士が押し合い、連鎖的に落下する問題を防止。
 - LAVA CLIMBのBOT初期配置を横方向に広げ、スタート時の密集を軽減。
 - 共通バージョンをv4.0.12、互換IDを`2026.12.12.20`へ更新。

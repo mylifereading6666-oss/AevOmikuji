@@ -1,6 +1,6 @@
 {
-  "integration_version": "2026.12.12.19",
+  "integration_version": "2026.12.12.20",
   "app": "AevOmikuji",
-  "app_version": "4.0.11",
-  "required_game_version": "4.0.11"
+  "app_version": "4.0.12",
+  "required_game_version": "4.0.12"
 }

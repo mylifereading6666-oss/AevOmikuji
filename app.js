@@ -15,7 +15,7 @@ async function checkPublishedAevVersion(){
  try{
   publishedAevUpdate=await fetchPublishedAevVersion();
   publishedAevVersion=String(publishedAevUpdate.version||'');
-  if(!/^\\d+\\.\\d+(?:\\.\\d+)?$/.test(publishedAevVersion))throw new Error('公開バージョンの形式が正しくありません');
+  if(!/^\d+\.\d+(?:\.\d+)?$/.test(publishedAevVersion))throw new Error('公開バージョンの形式が正しくありません');
  }catch(error){versionCheckError=error.message||'バージョンを確認できません';}
  finally{versionCheckComplete=true;route();}
 }

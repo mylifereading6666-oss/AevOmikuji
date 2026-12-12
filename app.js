@@ -376,20 +376,24 @@ function drawPage(t){
  if(tenButton)tenButton.onclick=async()=>{
   if(tenButton.disabled||quotaBusy||!eventLoadDone)return;
   tenButton.disabled=true;b.disabled=true;status.textContent='10連抽選の回数券を確保しています…';
-  const keys=Array.from({length:10},()=>crypto.randomUUID?crypto.randomUUID():('ten-'+Date.now()+'-'+Math.random().toString(36).slice(2)));
+  const pendingKey='aevomikuji.ten-draw.pending.v1.'+t;
+  let pending=null;try{pending=JSON.parse(localStorage.getItem(pendingKey)||'null')}catch(e){}
+  if(!pending||!Array.isArray(pending.keys)||pending.keys.length!==10){pending={keys:Array.from({length:10},()=>crypto.randomUUID?crypto.randomUUID():('ten-'+Date.now()+'-'+Math.random().toString(36).slice(2)))};localStorage.setItem(pendingKey,JSON.stringify(pending));}
+  const keys=pending.keys;
   try{
    const approved=await authRequest({action:'ten-draw-quota',draw_type:t,request_keys:keys},session),q=approved.quota||{};
-   if(!q.allowed){status.textContent='10連には回数券が '+Number(q.ticket_cost||10)+'枚必要です。現在の残数：'+Number(q.remaining_count||0)+'枚';await refreshQuota();return;}
+   if(!q.allowed){localStorage.removeItem(pendingKey);status.textContent='10連には回数券が '+Number(q.ticket_cost||10)+'枚必要です。現在の残数：'+Number(q.remaining_count||0)+'枚';await refreshQuota();return;}
    const results=[];
-   for(let i=0;i<10;i++){const r=draw(t,true,activeEvents,keys[i]);if(!r)throw new Error('抽選結果の作成に失敗しました。');results.push(r);}
+   for(let i=0;i<10;i++){const saved=read()[t].find(x=>x.id===keys[i]);const r=saved||draw(t,true,activeEvents,keys[i]);if(!r)throw new Error('抽選結果の作成に失敗しました。');results.push(r);}
    const errors=[];
    for(const r of results){try{await authRequest({action:'quest-record-draw',draw_type:t,result_code:r.result,request_key:r.id},session);try{await authRequest({action:'accessory-draw',draw_type:t,request_key:r.id},session)}catch(e){errors.push(e.message)}}catch(e){errors.push(e.message)}}
    try{await syncThemeState(session,themeActivePlayerId)}catch(e){errors.push('テーマ同期：'+e.message)}
    panel.classList.remove('draw-in-progress');panel.classList.add('draw-complete');
    $('#resultPanel').innerHTML='<section class="notice"><h2>🎉 10連抽選結果</h2><p>使用回数券：'+Number(q.consumed_count||q.ticket_cost||10)+'枚</p><ol>'+results.map(r=>'<li><b>'+esc(r.result)+'</b> — '+esc(r.message)+'</li>').join('')+'</ol></section>';
    $('#resultPanel').classList.add('show');status.textContent='10連抽選が完了しました。'+(errors.length?' 一部同期エラー：'+errors.join(' / '):'');
+   if(!errors.length)localStorage.removeItem(pendingKey);
    await refreshQuota();
-  }catch(e){status.textContent='10連抽選を完了できませんでした：'+e.message+'。回数券の残数を再確認してください。';await refreshQuota();}
+  }catch(e){status.textContent='10連抽選を完了できませんでした：'+e.message+'。もう一度押すと同じ10連要求を照合します。';await refreshQuota();}
   finally{tenButton.disabled=false;}
  };
  if(b)b.onclick=async()=>{

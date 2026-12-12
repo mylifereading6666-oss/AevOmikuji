@@ -1,6 +1,10 @@
 # AevOmikuji
 
 ## Current release — v3.60
+- 通常1回抽選・10連抽選の両方で、承認済みの抽選要求キーを使ってアクセサリーを付与するよう修正。
+- 10連のアクセサリー抽選をクエスト記録処理から独立させ、クエスト同期に失敗しても各抽選分のアクセサリー付与を継続。
+- 10連の各結果に獲得アクセサリー名・レアリティを表示。コレクション完成時は完成状態を案内。
+- テストモード中は通常抽選で回数券を消費せず、10連抽選を停止して本番アカウントの所持品へ混入しないよう修正。
 - README内の履歴保存説明と稼働中Edge Functionバージョンを現行実装へ同期。
 - 現行の利用者向けブラウザー設定（結果音・アニメーション軽減）を同期対象として確定。認証情報・管理者専用テスト設定・一時データはセキュリティ上の理由で同期しない仕様を明記。
 - ログアウト時にアカウント固有の表示設定を解除し、ゲスト／次の利用者へ設定が引き継がれないよう修正。
@@ -156,7 +160,7 @@ Your Fortune. Your Chance. Your Miracle.
 - 登録者数・オンライン人数を表示。プレゼンス更新APIを利用。
 
 #### Supabase・公開状態
-- 現行Edge Function：player-auth v61 ACTIVE、rainbow-climbers-api v19 ACTIVE、health-check v2 ACTIVE。
+- 現行Edge Function：player-auth v62 ACTIVE、rainbow-climbers-api v19 ACTIVE、health-check v2 ACTIVE。
 - player-authとゲームAPIは署名付き共通セッションを検証する。公開クライアントへservice_roleキーを配置しない。
 - アクセサリーカタログ・所持品・関連記録テーブルはservice_roleの参照権限を確認。キャラクター保存テーブルはservice_roleにCRUD権限を付与。
 - 対象テーブルについてanon／authenticatedの直接SELECT権限がないことを確認。

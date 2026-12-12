@@ -124,12 +124,12 @@ Deno.serve(async(req:Request)=>{
     if(action==="support-thread"){
       const id=String(body.request_id||"");
       if(!/^[0-9a-f-]{36}$/i.test(id))return response({error:"invalid_request_id"},400,origin);
-      const rows=await db("rainbow_climbers_support_requests?select=id,actor_key,subject,status,created_at,updated_at&id=eq."+encodeURIComponent(id)+"&limit=1");
+      const rows=await db("rainbow_climbers_support_requests?select=id,actor_key,subject,status,created_at,updated_at,access_key_hash&id=eq."+encodeURIComponent(id)+"&limit=1");
       const ticket=rows?.[0];
       const suppliedKey=String(body.access_key||"");const keyOk=!!suppliedKey&&ticket?.access_key_hash===await supportKeyHash(suppliedKey);
       if(!ticket||(!user?.isAdmin&&!keyOk))return response({error:"support_not_found"},404,origin);
       const messages=await db("rainbow_climbers_support_messages?select=id,sender_type,message,created_at&request_id=eq."+encodeURIComponent(id)+"&order=created_at.asc");
-      return response({ok:true,request:ticket,messages:messages||[]},200,origin);
+      return response({ok:true,request:{id:ticket.id,subject:ticket.subject,status:ticket.status,created_at:ticket.created_at,updated_at:ticket.updated_at},messages:messages||[]},200,origin);
     }
     if(action==="support-additional"){
       const id=String(body.request_id||""),message=String(body.message||"").trim();

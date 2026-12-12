@@ -407,6 +407,7 @@ function drawPage(t){
  }
  if(tenButton)tenButton.onclick=async()=>{
   if(tenButton.disabled||quotaBusy||!eventLoadDone)return;
+  if(testSettings().enabled){status.textContent='テストモード中は10連抽選を利用できません。テスト設定を終了してから利用してください。';return;}
   tenButton.disabled=true;b.disabled=true;status.textContent='10連抽選の回数券を確保しています…';
   const pendingKey='aevomikuji.ten-draw.pending.v1.'+t;
   let pending=null;try{pending=JSON.parse(localStorage.getItem(pendingKey)||'null')}catch(e){}
@@ -439,7 +440,7 @@ function drawPage(t){
   b.disabled=true;panel.classList.remove('draw-complete');panel.classList.add('draw-in-progress');symbol.classList.add('symbol-shuffle');status.textContent='運命を抽選中…';
   await new Promise(resolve=>setTimeout(resolve,950));
   let approved=false,quotaResult=null;const drawRequestKey=crypto.randomUUID?crypto.randomUUID():('draw-'+Date.now()+'-'+Math.random().toString(36).slice(2));
-  if(signedIn){
+  if(signedIn&&!testSettings().enabled){
    try{
     const data=await authRequest({action:'draw-quota',draw_type:t,consume:true,request_key:drawRequestKey},session);
     quotaResult=data.quota||data;approved=!!quotaResult.allowed;

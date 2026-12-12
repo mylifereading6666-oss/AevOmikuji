@@ -149,6 +149,13 @@ Deno.serve(async(req:Request)=>{
       const state:Record<string,unknown>={};
       for(const key of fields){const n=Number(s[key]);if(!Number.isFinite(n))return response({error:"invalid_state"},400,origin);state[key]=Math.max(-200,Math.min(200,n));}
       state.grounded=Boolean(s.grounded);state.eliminated=Boolean(s.eliminated);state.finished=Boolean(s.finished);
+      if(Array.isArray(s.bots))state.bots=s.bots.slice(0,9).map((b:any)=>({
+        x:Number.isFinite(Number(b.x))?Math.max(-200,Math.min(200,Number(b.x))):0,
+        y:Number.isFinite(Number(b.y))?Math.max(-200,Math.min(200,Number(b.y))):0,
+        z:Number.isFinite(Number(b.z))?Math.max(-200,Math.min(200,Number(b.z))):0,
+        progress:Number.isFinite(Number(b.progress))?Math.max(0,Math.min(100,Number(b.progress))):0,
+        fallen:Boolean(b.fallen),finished:Boolean(b.finished),
+      }));
       state.updated_at=new Date().toISOString();
       const rows=await db("rainbow_climbers_match_players?match_id=eq."+encodeURIComponent(matchId)+"&actor_key=eq."+encodeURIComponent(user.actorKey),{
         method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({state,last_seen_at:new Date().toISOString()}),

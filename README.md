@@ -3,6 +3,7 @@
 ## Current release — v3.65
 - 修正Supabase公開バージョンの正規表現検証。バージョン形式 `3.65` を正しく認識し、更新案内が初期状態のままになる問題を修正。
 - 更新情報の互換IDを `2026.12.12.8` に更新し、HTML/CSS/JavaScriptのキャッシュバスターを更新。
+- `integration.json`・`version.json`・Supabase公開フィードのバージョン情報をv3.65／ゲームv1.3.6で統一。
 
 ## Previous release — v3.64
 - 更新案内・公開バージョン・互換情報をSupabaseの `aev_app_updates` から取得。ブラウザーのHTTPキャッシュを使わない `fetch(..., { cache: 'no-store' })` と再検証ヘッダーを使用。

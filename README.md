@@ -9,8 +9,6 @@
 - 重複判定・代替付与・報酬ステータス更新をサーバー側で実施し、同じクエスト報酬の二重付与を防止します。
 
 ## Previous release — v4.0.20（2026-12-12） — startup now always fetches the published version from Supabase.
-
-## Current release — v4.0.20（2026-12-12）
 - 起動時に `checkPublishedAevVersion()` を必ず実行するよう修正。以前はブラウザー設定変更時の処理内からしか呼ばれておらず、通常起動では「Supabase公開最新版：取得中…」のまま止まる不具合がありました。
 - Supabaseの `aev_app_updates` から `app_id=aevomikuji` の公開行を取得し、端末側の `APP_VERSION` と比較します。取得完了・失敗のどちらでも画面を更新します。
 - AevOmikuji専用の更新判定と、ログイン状態を維持する2種類の更新方法（キャッシュ回避／AevOmikuji専用キャッシュ削除）は継続します。

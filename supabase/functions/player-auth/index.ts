@@ -240,37 +240,70 @@ Deno.serve(async (req: Request) => {
     }
 
 
+    if (action === "ten-draw-quota") {
+      const bearer=req.headers.get("authorization")||"",token=bearer.startsWith("Bearer ")?bearer.slice(7):"";
+      const playerId=await verifyToken(token,"player");if(!playerId)return response({error:"session_expired"},401,origin);
+      const drawType=String(body.draw_type||""),requestKeys=Array.isArray(body.request_keys)?body.request_keys.map((x:unknown)=>String(x)):[];
+      if(!["fortune","lucky"].includes(drawType)||requestKeys.length!==10||new Set(requestKeys).size!==10||requestKeys.some((x:string)=>!/^[A-Za-z0-9._:-]{1,100}$/.test(x)))return response({error:"invalid_ten_draw_request"},400,origin);
+      const now=new Date().toISOString(),active=await db("aev_omikuji_events?select=ten_draw_ticket_cost&draw_type=eq."+encodeURIComponent(drawType)+"&is_enabled=eq.true&starts_at=lte."+encodeURIComponent(now)+"&ends_at=gt."+encodeURIComponent(now));
+      const ticketCost=(active||[]).reduce((v:number,x:Record<string,unknown>)=>Math.min(v,Number(x.ten_draw_ticket_cost)||10),10);
+      const rows=await db("rpc/aev_omikuji_consume_ten_draw_tickets",{method:"POST",body:JSON.stringify({p_player_id:playerId,p_draw_type:drawType,p_request_keys:requestKeys,p_ticket_cost:ticketCost})});
+      const row=Array.isArray(rows)?rows[0]:rows;if(!row)throw new Error("ten_draw_quota_response_empty");
+      return response({ok:true,quota:{allowed:Boolean(row.allowed),remaining_count:Math.max(0,Number(row.remaining_count)||0),consumed_count:Math.max(0,Number(row.consumed_count)||0),duplicate_request:row.duplicate_request===true,ticket_cost:ticketCost}},200,origin);
+    }
+
     if (action === "draw-quota") {
       const bearer = req.headers.get("authorization") || "";
       const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
       const playerId = await verifyToken(token, "player");
       if (!playerId) return response({ error: "session_expired" }, 401, origin);
       const drawType = String(body.draw_type || "");
-      if (drawType !== "fortune" && drawType !== "lucky") {
-        return response({ error: "invalid_draw_type" }, 400, origin);
-      }
+      if (drawType !== "fortune" && drawType !== "lucky") return response({ error: "invalid_draw_type" }, 400, origin);
       const consume = body.consume === true;
-      const baseRows = await db("rpc/aev_omikuji_player_draw_quota", {
-        method: "POST",
-        body: JSON.stringify({ p_player_id: playerId, p_draw_type: drawType, p_consume: consume }),
-      });
-      const base = Array.isArray(baseRows) ? baseRows[0] : baseRows;
-      if (!base) throw new Error("draw_quota_response_empty");
-      const bonusRows = await db("rpc/aev_omikuji_player_bonus_draw_quota", {
-        method: "POST",
-        body: JSON.stringify({ p_player_id: playerId, p_draw_type: drawType, p_consume: consume && !base.allowed }),
-      });
-      const bonus = Array.isArray(bonusRows) ? bonusRows[0] : bonusRows;
-      if (!bonus) throw new Error("bonus_draw_quota_response_empty");
-      const remaining = Math.max(0, Number(base.remaining_count) || 0) + Math.max(0, Number(bonus.remaining_count) || 0);
-      const quota = {
-        ...base,
-        allowed: Boolean(base.allowed || bonus.allowed),
-        remaining_count: remaining,
-        bonus_remaining_count: Math.max(0, Number(bonus.remaining_count) || 0),
-        bonus_granted_count: Math.max(0, Number(bonus.granted_count) || 0),
-        bonus_used_count: Math.max(0, Number(bonus.used_count) || 0),
-      };
+      let quota: Record<string, unknown>;
+      if (consume) {
+        const requestKey = String(body.request_key || "");
+        if (!/^[A-Za-z0-9._:-]{1,100}$/.test(requestKey)) return response({ error: "invalid_draw_request_key" }, 400, origin);
+        try {
+          const rows = await db("rpc/aev_omikuji_consume_draw_quota_idempotent", {
+            method: "POST",
+            body: JSON.stringify({ p_player_id: playerId, p_draw_type: drawType, p_request_key: requestKey }),
+          });
+          const row = Array.isArray(rows) ? rows[0] : rows;
+          if (!row) throw new Error("draw_quota_response_empty");
+          quota = {
+            allowed: Boolean(row.allowed),
+            remaining_count: Math.max(0, Number(row.remaining_count) || 0),
+            bonus_remaining_count: Math.max(0, Number(row.bonus_remaining_count) || 0),
+            bonus_granted_count: Math.max(0, Number(row.bonus_granted_count) || 0),
+            bonus_used_count: Math.max(0, Number(row.bonus_used_count) || 0),
+            duplicate_request: row.duplicate_request === true,
+          };
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : "";
+          if (detail.includes("draw_request_type_conflict")) return response({ error: "draw_request_type_conflict" }, 409, origin);
+          throw error;
+        }
+      } else {
+        const baseRows = await db("rpc/aev_omikuji_player_draw_quota", {
+          method: "POST", body: JSON.stringify({ p_player_id: playerId, p_draw_type: drawType, p_consume: false }),
+        });
+        const base = Array.isArray(baseRows) ? baseRows[0] : baseRows;
+        if (!base) throw new Error("draw_quota_response_empty");
+        const bonusRows = await db("rpc/aev_omikuji_player_bonus_draw_quota", {
+          method: "POST", body: JSON.stringify({ p_player_id: playerId, p_draw_type: drawType, p_consume: false }),
+        });
+        const bonus = Array.isArray(bonusRows) ? bonusRows[0] : bonusRows;
+        if (!bonus) throw new Error("bonus_draw_quota_response_empty");
+        quota = {
+          ...base,
+          allowed: Boolean(base.allowed || bonus.allowed),
+          remaining_count: Math.max(0, Number(base.remaining_count) || 0) + Math.max(0, Number(bonus.remaining_count) || 0),
+          bonus_remaining_count: Math.max(0, Number(bonus.remaining_count) || 0),
+          bonus_granted_count: Math.max(0, Number(bonus.granted_count) || 0),
+          bonus_used_count: Math.max(0, Number(bonus.used_count) || 0),
+        };
+      }
       return response({ ok: true, quota }, 200, origin);
     }
 
@@ -322,6 +355,150 @@ Deno.serve(async (req: Request) => {
     }
 
 
+
+    if (action === "accessory-catalog" || action === "accessory-inventory" || action === "accessory-draw" ||
+        action === "character-list" || action === "character-save" || action === "character-delete") {
+      const bearer = req.headers.get("authorization") || "";
+      const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
+      const playerId = await verifyToken(token, "player");
+      if (!playerId) return response({ error: "session_expired" }, 401, origin);
+
+      if (action === "accessory-catalog") {
+        const items = await db("aev_omikuji_accessory_catalog?select=accessory_id,display_name,category,rarity,model_key,default_color,sort_order&is_enabled=eq.true&order=sort_order.asc");
+        return response({ ok: true, accessories: items || [] }, 200, origin);
+      }
+      if (action === "accessory-inventory") {
+        const [items, pity] = await Promise.all([
+          db("aev_omikuji_player_accessories?select=accessory_id,source,first_obtained_at,quantity&player_id=eq." + encodeURIComponent(playerId) + "&order=first_obtained_at.desc"),
+          db("aev_omikuji_accessory_pity?select=draws_since_normal&player_id=eq." + encodeURIComponent(playerId) + "&limit=1"),
+        ]);
+        return response({ ok: true, inventory: items || [], draws_since_normal: Number(pity?.[0]?.draws_since_normal || 0) }, 200, origin);
+      }
+      if (action === "accessory-draw") {
+        const drawType = String(body.draw_type || "");
+        const requestKey = String(body.request_key || "");
+        if (!["fortune", "lucky"].includes(drawType) || !/^[A-Za-z0-9._:-]{1,100}$/.test(requestKey)) {
+          return response({ error: "invalid_accessory_draw" }, 400, origin);
+        }
+        const recordedDraw = await db("aev_omikuji_draw_logs?select=request_key&player_id=eq." + encodeURIComponent(playerId) +
+          "&request_key=eq." + encodeURIComponent(requestKey) + "&draw_type=eq." + encodeURIComponent(drawType) + "&limit=1");
+        if (!recordedDraw?.length) return response({ error: "draw_not_recorded" }, 403, origin);
+        let rows;
+        try {
+          rows = await db("rpc/aev_omikuji_draw_accessory_idempotent", {
+            method: "POST",
+            body: JSON.stringify({
+              p_player_id: playerId,
+              p_source: drawType === "fortune" ? "fortune_draw" : "lucky_draw",
+              p_request_key: requestKey,
+            }),
+          });
+        } catch (error) {
+          const detail = error instanceof Error ? error.message : "";
+          if (detail.includes("accessory_collection_complete")) return response({ error: "accessory_collection_complete" }, 409, origin);
+          if (detail.includes("accessory_request_conflict")) return response({ error: "accessory_request_conflict" }, 409, origin);
+          throw error;
+        }
+        const item = Array.isArray(rows) ? rows[0] : rows;
+        if (!item?.accessory_id) throw new Error("accessory_draw_failed");
+        return response({ ok: true, accessory: item, duplicate_request: item.duplicate_request === true }, 200, origin);
+      }
+      if (action === "character-list") {
+        const characters = await db("aev_omikuji_player_characters?select=id,character_name,is_selected,appearance,created_at,updated_at&player_id=eq." + encodeURIComponent(playerId) + "&order=created_at.asc");
+        return response({ ok: true, characters: characters || [] }, 200, origin);
+      }
+      if (action === "character-save") {
+        const id = String(body.id || "");
+        const name = String(body.character_name || "").trim();
+        const appearance = body.appearance && typeof body.appearance === "object" && !Array.isArray(body.appearance) ? body.appearance : {};
+        const selected = body.is_selected === true;
+        if (name.length < 1 || name.length > 24 || JSON.stringify(appearance).length > 160000 ||
+            (id && !/^[0-9a-f-]{36}$/i.test(id))) return response({ error: "invalid_character_data" }, 400, origin);
+        const accessoryIds = Array.isArray(appearance.accessoryIds) ? [...new Set(appearance.accessoryIds.map((x: unknown) => String(x)))] : [];
+        if (accessoryIds.length > 30 || accessoryIds.some((x: string) => !/^[a-z0-9][a-z0-9_-]{1,79}$/.test(x))) {
+          return response({ error: "invalid_character_accessories" }, 400, origin);
+        }
+        const colors = appearance.colors && typeof appearance.colors === "object" ? appearance.colors : {};
+        for (const value of Object.values(colors)) {
+          if (typeof value !== "string" || !/^#[0-9a-fA-F]{6}$/.test(value)) return response({ error: "invalid_character_color" }, 400, origin);
+        }
+        const decal = appearance.decal && typeof appearance.decal === "object" ? appearance.decal : {};
+        if (decal.text !== undefined && (typeof decal.text !== "string" || Array.from(decal.text).length > 24)) return response({ error: "invalid_character_decal" }, 400, origin);
+        if (decal.shape !== undefined && !["star","heart","bolt","circle","diamond","crown","none"].includes(String(decal.shape))) return response({ error: "invalid_character_decal" }, 400, origin);
+        if (decal.pattern !== undefined && !["none","stripes","dots","checker","gradient"].includes(String(decal.pattern))) return response({ error: "invalid_character_decal" }, 400, origin);
+        if (decal.color !== undefined && (typeof decal.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(decal.color))) return response({ error: "invalid_character_decal" }, 400, origin);
+        if (decal.target !== undefined && !["both","clothes","hat"].includes(String(decal.target))) return response({ error: "invalid_character_decal" }, 400, origin);
+        if (decal.paths !== undefined) {
+          if (!Array.isArray(decal.paths) || decal.paths.length > 80) return response({ error: "invalid_character_decal" }, 400, origin);
+          for (const path of decal.paths) {
+            if (!path || !Array.isArray(path.points) || path.points.length > 80 ||
+                !/^#[0-9a-fA-F]{6}$/.test(String(path.color || "")) ||
+                !Number.isFinite(Number(path.width)) || Number(path.width) < 1 || Number(path.width) > 24 ||
+                path.points.some((pt: any) => !pt || !Number.isFinite(Number(pt.x)) || !Number.isFinite(Number(pt.y)) ||
+                  Number(pt.x) < 0 || Number(pt.x) > 1 || Number(pt.y) < 0 || Number(pt.y) > 1)) {
+              return response({ error: "invalid_character_decal" }, 400, origin);
+            }
+          }
+        }
+        if (accessoryIds.length) {
+          const owned = await db("aev_omikuji_player_accessories?select=accessory_id&player_id=eq." + encodeURIComponent(playerId) +
+            "&accessory_id=in.(" + accessoryIds.map(encodeURIComponent).join(",") + ")");
+          const ownedIds = new Set((owned || []).map((x: Record<string, unknown>) => String(x.accessory_id)));
+          if (accessoryIds.some((x: string) => !ownedIds.has(x))) return response({ error: "accessory_not_owned" }, 403, origin);
+          const catalogRows = await db("aev_omikuji_accessory_catalog?select=accessory_id,category&accessory_id=in.(" +
+            accessoryIds.map(encodeURIComponent).join(",") + ")&is_enabled=eq.true");
+          if ((catalogRows || []).length !== accessoryIds.length) return response({ error: "accessory_not_available" }, 403, origin);
+          const categorySet = new Set<string>();
+          for (const item of catalogRows || []) {
+            const category = String(item.category || "");
+            if (categorySet.has(category)) return response({ error: "only_one_accessory_per_category" }, 400, origin);
+            categorySet.add(category);
+          }
+        }
+        const count = await db("aev_omikuji_player_characters?select=id&player_id=eq." + encodeURIComponent(playerId));
+        if (!id && (count || []).length >= 10) return response({ error: "character_limit_reached" }, 409, origin);
+        if (selected) {
+          await db("aev_omikuji_player_characters?player_id=eq." + encodeURIComponent(playerId), {
+            method: "PATCH", headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({ is_selected: false, updated_at: new Date().toISOString() }),
+          });
+        }
+        const payload = { player_id: playerId, character_name: name, appearance, is_selected: selected, updated_at: new Date().toISOString() };
+        let saved;
+        if (id) {
+          saved = await db("aev_omikuji_player_characters?id=eq." + encodeURIComponent(id) + "&player_id=eq." + encodeURIComponent(playerId) + "&select=id,character_name,is_selected,appearance,created_at,updated_at", {
+            method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(payload),
+          });
+        } else {
+          saved = await db("aev_omikuji_player_characters?select=id,character_name,is_selected,appearance,created_at,updated_at", {
+            method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify(payload),
+          });
+        }
+        if (!saved?.length) return response({ error: "character_not_found" }, 404, origin);
+        return response({ ok: true, character: saved[0] }, 200, origin);
+      }
+      if (action === "character-delete") {
+        const id = String(body.id || "");
+        if (!/^[0-9a-f-]{36}$/i.test(id)) return response({ error: "invalid_character_id" }, 400, origin);
+        const existing = await db("aev_omikuji_player_characters?select=id,is_selected&id=eq." + encodeURIComponent(id) + "&player_id=eq." + encodeURIComponent(playerId) + "&limit=1");
+        if (!existing?.length) return response({ error: "character_not_found" }, 404, origin);
+        const wasSelected = existing[0].is_selected === true;
+        const deleted = await db("aev_omikuji_player_characters?id=eq." + encodeURIComponent(id) + "&player_id=eq." + encodeURIComponent(playerId), {
+          method: "DELETE", headers: { Prefer: "return=representation" },
+        });
+        if (deleted?.length && wasSelected) {
+          const remaining = await db("aev_omikuji_player_characters?select=id&player_id=eq." + encodeURIComponent(playerId) + "&order=created_at.asc&limit=1");
+          if (remaining?.[0]?.id) {
+            await db("aev_omikuji_player_characters?id=eq." + encodeURIComponent(remaining[0].id) + "&player_id=eq." + encodeURIComponent(playerId), {
+              method: "PATCH", headers: { Prefer: "return=minimal" },
+              body: JSON.stringify({ is_selected: true, updated_at: new Date().toISOString() }),
+            });
+          }
+        }
+        return response({ ok: true, deleted: Boolean(deleted?.length) }, 200, origin);
+      }
+    }
+
     if (action === "quest-list") {
       const bearer = req.headers.get("authorization") || "";
       const token = bearer.startsWith("Bearer ") ? bearer.slice(7) : "";
@@ -335,7 +512,7 @@ Deno.serve(async (req: Request) => {
         db("aev_omikuji_quest_conditions?select=id,quest_id,condition_type,target_draw,target_result,required_count,sort_order&quest_id=" + encodeURIComponent(filter) + "&order=sort_order.asc"),
         db("aev_omikuji_quest_rewards?select=id,quest_id,reward_type,reward_code,reward_name,quantity,reward_settings&quest_id=" + encodeURIComponent(filter)),
         db("aev_omikuji_quest_progress?select=quest_id,condition_id,progress_count,is_completed,completed_at&player_id=eq." + encodeURIComponent(playerId) + "&quest_id=" + encodeURIComponent(filter)),
-        db("aev_omikuji_player_rewards?select=quest_id,reward_type,reward_code,reward_name,quantity,used_quantity,granted_at&player_id=eq." + encodeURIComponent(playerId) + "&quest_id=" + encodeURIComponent(filter)),
+        db("aev_omikuji_player_rewards?select=quest_id,reward_type,reward_code,reward_name,quantity,used_quantity,granted_at,claimed_reward_type,claimed_reward_code,claimed_reward_name,claim_status&player_id=eq." + encodeURIComponent(playerId) + "&quest_id=" + encodeURIComponent(filter)),
       ]);
       return response({ ok: true, quests: (quests || []).map((q: Record<string, unknown>) => ({
         ...q,
@@ -358,6 +535,9 @@ Deno.serve(async (req: Request) => {
           !/^[A-Za-z0-9._:-]{1,100}$/.test(requestKey)) {
         return response({ error: "invalid_quest_draw" }, 400, origin);
       }
+      const authorization = await db("aev_omikuji_draw_authorizations?select=request_key&player_id=eq." + encodeURIComponent(playerId) +
+        "&request_key=eq." + encodeURIComponent(requestKey) + "&draw_type=eq." + encodeURIComponent(drawType) + "&limit=1");
+      if (!authorization?.length) return response({ error: "draw_not_authorized" }, 403, origin);
       await db("rpc/aev_omikuji_record_quest_draw", {
         method: "POST",
         body: JSON.stringify({
@@ -367,7 +547,20 @@ Deno.serve(async (req: Request) => {
           p_request_key: requestKey,
         }),
       });
-      return response({ ok: true }, 200, origin);
+      const accessoryRewards = await db("aev_omikuji_player_rewards?select=id,reward_code,quantity,used_quantity&player_id=eq." + encodeURIComponent(playerId) + "&reward_type=eq.accessory");
+      let grantedAccessoryCount = 0;
+      for (const reward of (accessoryRewards || [])) {
+        if (Number(reward.used_quantity || 0) >= Number(reward.quantity || 0)) continue;
+        const granted = await db("rpc/aev_omikuji_grant_quest_accessory_reward", {
+          method: "POST",
+          body: JSON.stringify({ p_player_id: playerId, p_reward_id: reward.id }),
+        });
+        grantedAccessoryCount += Number(granted || 0);
+      }
+      await db("rpc/aev_omikuji_claim_quest_ticket_fallbacks",{method:"POST",body:JSON.stringify({p_player_id:playerId})});
+      await db("rpc/aev_omikuji_claim_quest_draw_rewards",{method:"POST",body:JSON.stringify({p_player_id:playerId})});
+      const resolvedRewards = await db("aev_omikuji_player_rewards?select=quest_id,reward_type,reward_code,reward_name,claimed_reward_type,claimed_reward_code,claimed_reward_name,claim_status&player_id=eq." + encodeURIComponent(playerId));
+      return response({ ok: true, granted_accessory_quantity: grantedAccessoryCount, accessory_reward_results: resolvedRewards || [] }, 200, origin);
     }
 
     if (action === "rescue-validate" || action === "rescue-redeem") {
@@ -457,7 +650,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "event-list") {
       const now = new Date().toISOString();
-      const events = await db("aev_omikuji_events?select=id,title,description,draw_type,target_result,target_results,excluded_results,multiplier,starts_at,ends_at&is_enabled=eq.true&ends_at=gt." + encodeURIComponent(now) + "&order=starts_at.asc&limit=30");
+      const events = await db("aev_omikuji_events?select=id,title,description,draw_type,target_result,target_results,excluded_results,multiplier,ten_draw_ticket_cost,starts_at,ends_at&is_enabled=eq.true&ends_at=gt." + encodeURIComponent(now) + "&order=starts_at.asc&limit=30");
       return response({ ok: true, events: events || [] }, 200, origin);
     }
 
@@ -646,7 +839,7 @@ Deno.serve(async (req: Request) => {
       }
 
       if (action === "admin-event-list") {
-        const events = await db("aev_omikuji_events?select=id,title,description,draw_type,target_result,target_results,excluded_results,multiplier,starts_at,ends_at,is_enabled,created_at,updated_at&order=created_at.desc&limit=100");
+        const events = await db("aev_omikuji_events?select=id,title,description,draw_type,target_result,target_results,excluded_results,multiplier,ten_draw_ticket_cost,starts_at,ends_at,is_enabled,created_at,updated_at&order=created_at.desc&limit=100");
         return response({ ok: true, events: events || [] }, 200, origin);
       }
 
@@ -657,6 +850,7 @@ Deno.serve(async (req: Request) => {
         const drawType = String(body.draw_type || "");
         const targetResult = String(body.target_result || "");
         const multiplier = Number(body.multiplier);
+        const tenDrawTicketCost = Number(body.ten_draw_ticket_cost ?? 10);
         const starts = Date.parse(String(body.starts_at || ""));
         const ends = Date.parse(String(body.ends_at || ""));
         const enabled = body.is_enabled !== false;
@@ -674,14 +868,14 @@ Deno.serve(async (req: Request) => {
         const effectiveTargets = targetResults.filter((x: string) => !excludedResults.includes(x));
         if ((id && !/^[0-9a-f-]{36}$/i.test(id)) || !title || title.length > 100 ||
             description.length > 1000 || !validTargets || !validExclusions || !effectiveTargets.length ||
-            ![1.5, 2, 3, 5, 10].includes(multiplier) ||
+            ![1.5, 2, 3, 5, 10].includes(multiplier) || !Number.isInteger(tenDrawTicketCost) || tenDrawTicketCost < 5 || tenDrawTicketCost > 10 ||
             !Number.isFinite(starts) || !Number.isFinite(ends) || ends <= starts) {
           return response({ error: "invalid_event_data" }, 400, origin);
         }
         const payload = {
           title, description, draw_type: drawType, target_result: targetResults[0],
           target_results: targetResults, excluded_results: excludedResults,
-          multiplier, starts_at: new Date(starts).toISOString(),
+          multiplier, ten_draw_ticket_cost: tenDrawTicketCost, starts_at: new Date(starts).toISOString(),
           ends_at: new Date(ends).toISOString(), is_enabled: enabled,
           updated_at: new Date().toISOString(),
         };
@@ -758,11 +952,36 @@ Deno.serve(async (req: Request) => {
           }
         }
         for (const item of rewards) {
-          if (!["extra_draw", "theme_unlock"].includes(String(item.reward_type)) ||
+          if (!["extra_draw", "theme_unlock", "accessory"].includes(String(item.reward_type)) ||
               !String(item.reward_code || "").trim() || String(item.reward_code).length > 100 ||
               !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 1000000) {
             return response({ error: "invalid_quest_reward" }, 400, origin);
           }
+          if (item.reward_type === "accessory") {
+            if (item.quantity !== 1) return response({ error: "accessory_reward_quantity_must_be_one" }, 400, origin);
+            const accessory = await db("aev_omikuji_accessory_catalog?select=accessory_id,display_name&accessory_id=eq." +
+              encodeURIComponent(String(item.reward_code)) + "&is_enabled=eq.true&limit=1");
+            if (!accessory?.length) return response({ error: "invalid_quest_accessory_reward" }, 400, origin);
+            item.reward_name = accessory[0].display_name;
+            const duplicateReward = item.reward_settings?.duplicate_reward;
+            if (duplicateReward !== undefined && duplicateReward !== null) {
+              if (duplicateReward.type === "accessory") {
+                if (!String(duplicateReward.code || "").trim() || duplicateReward.code === item.reward_code ||
+                    (duplicateReward.quantity !== undefined && duplicateReward.quantity !== 1)) return response({error:"invalid_duplicate_accessory_reward"},400,origin);
+                const alternative=await db("aev_omikuji_accessory_catalog?select=accessory_id,display_name&accessory_id=eq."+encodeURIComponent(String(duplicateReward.code))+"&is_enabled=eq.true&limit=1");
+                if(!alternative?.length)return response({error:"invalid_duplicate_accessory_reward"},400,origin);
+                item.reward_settings={duplicate_reward:{type:"accessory",code:alternative[0].accessory_id,name:alternative[0].display_name,quantity:1}};
+              } else if (duplicateReward.type === "extra_draw") {
+                const drawType=String(duplicateReward.draw_type||"fortune"),quantity=Number(duplicateReward.quantity||1);
+                if(!["fortune","lucky","both"].includes(drawType)||!Number.isInteger(quantity)||quantity<1||quantity>1000000)return response({error:"invalid_duplicate_draw_ticket_reward"},400,origin);
+                item.reward_settings={duplicate_reward:{type:"extra_draw",draw_type:drawType,quantity}};
+              } else return response({error:"invalid_duplicate_accessory_reward"},400,origin);
+            } else item.reward_settings={};
+          } else if (item.reward_type === "extra_draw") {
+            const drawType=String(item.reward_settings?.draw_type||"fortune");
+            if(!["fortune","lucky","both"].includes(drawType))return response({error:"invalid_quest_draw_ticket_type"},400,origin);
+            item.reward_settings={draw_type:drawType};
+          } else { item.reward_settings={}; }
         }
         let startsAt: string | null = null;
         let endsAt: string | null = null;
@@ -793,9 +1012,9 @@ Deno.serve(async (req: Request) => {
           quest_id: questId,
           reward_type: item.reward_type,
           reward_code: String(item.reward_code).trim(),
-          reward_name: String(item.reward_code).trim(),
+          reward_name: String(item.reward_name || item.reward_code).trim(),
           quantity: item.quantity,
-          reward_settings: {},
+          reward_settings: item.reward_settings || {},
         }));
         await db("aev_omikuji_quest_conditions", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(conditionRows) });
         await db("aev_omikuji_quest_rewards", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(rewardRows) });

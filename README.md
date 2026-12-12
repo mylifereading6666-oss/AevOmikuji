@@ -1,6 +1,11 @@
 # AevOmikuji
 
-## Current release — v3.63
+## Current release — v3.64
+- 更新案内・公開バージョン・互換情報をSupabaseの `aev_app_updates` から取得。ブラウザーのHTTPキャッシュを使わない `fetch(..., { cache: 'no-store' })` と再検証ヘッダーを使用。
+- AevOmikujiとRAINBOW CLIMBERSの公開バージョン・互換バージョンを同じSupabase更新フィードで照合。更新タイトル・説明もSupabaseの公開情報から表示。
+- 公開情報テーブルはRLSで公開行の読み取りだけを許可し、ブラウザーからの更新・削除権限は付与しない。
+
+## Previous release — v3.63
 - キャッシュ削除ボタンは、端末内の履歴・ブラウザー設定を先に保存し、保留中のプレイヤークラウド同期を待ってからAevOmikuji専用CacheStorageを削除して再読み込み。保存または削除に失敗した場合は再読み込みを中止。
 - バージョン更新案内に、タイムスタンプ付きURLでHTML・CSS・JavaScriptを新規取得する「キャッシュを使用しない再読み込み」を追加。通常のキャッシュ削除は行わない。
 - 更新案内に公開中の最新版と、この端末で実行中の現在バージョンを明示。

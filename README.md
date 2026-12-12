@@ -1,10 +1,11 @@
 # AevOmikuji
 
-> Latest release: **v4.0.16** (2026-12-12) — synchronized with RAINBOW CLIMBERS v4.0.16 administrator character support.
+> Latest release: **v4.0.17** (2026-12-12) — administrator account ID is now visible in the admin dashboard.
 
-## Current release — v4.0.16（2026-12-12）
-- RAINBOW CLIMBERS v4.0.16と互換バージョンを同期。互換ID `2026.12.12.21`を維持。
-- 管理者のキャラクター作成・保存は管理者専用の保存領域を使用し、一般プレイヤーのキャラクターデータとは分離。
+## Current release — v4.0.17（2026-12-12）
+- 管理者ダッシュボードに管理者アカウント固有のUUIDを表示し、コピーできるようにしました。匿名IDが存在しない管理者でも、自分の管理者IDを確認できます。
+- 管理者セッションAPIが管理者IDを返すように変更。管理者IDはプレイヤー匿名IDとは別のIDです。
+- RAINBOW CLIMBERS v4.0.17と互換バージョンを同期。互換ID `2026.12.12.21`を維持。
 
 ## Previous release — v4.0.15（2026-12-12）
 - 管理者専用コレクションを「自分のコレクション」に修正。管理者に紐づけた本人のAevOmikujiアカウントの所持状況だけを表示。

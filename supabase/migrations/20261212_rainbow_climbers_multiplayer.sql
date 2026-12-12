@@ -71,6 +71,13 @@ begin
   end if;
   perform pg_advisory_xact_lock(hashtext(p_difficulty || ':' || p_capacity));
   select r.* into v_room from public.rainbow_climbers_rooms r
+  join public.rainbow_climbers_room_players p on p.room_id = r.id
+  where p.actor_key = p_actor_key and r.status in ('waiting','running')
+  order by r.created_at desc limit 1;
+  if found then
+    return public.rainbow_climbers_room_payload(v_room.id);
+  end if;
+  select r.* into v_room from public.rainbow_climbers_rooms r
   where r.status = 'waiting' and r.difficulty = p_difficulty and r.capacity = p_capacity
     and r.waiting_until > now()
     and not exists (select 1 from public.rainbow_climbers_room_players p
@@ -131,10 +138,14 @@ begin
   if not found then return false; end if;
   delete from public.rainbow_climbers_room_players where room_id=p_room_id and actor_key=p_actor_key;
   if v_room.host_actor_key=p_actor_key and v_room.status='waiting' then
-    update public.rainbow_climbers_rooms set host_actor_key=(
-      select actor_key from public.rainbow_climbers_room_players
-      where room_id=p_room_id and not is_bot order by slot limit 1
-    ) where id=p_room_id;
+    if exists (select 1 from public.rainbow_climbers_room_players where room_id=p_room_id and not is_bot) then
+      update public.rainbow_climbers_rooms set host_actor_key=(
+        select actor_key from public.rainbow_climbers_room_players
+        where room_id=p_room_id and not is_bot order by slot limit 1
+      ) where id=p_room_id;
+    else
+      delete from public.rainbow_climbers_rooms where id=p_room_id;
+    end if;
   end if;
   return true;
 end;

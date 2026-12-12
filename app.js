@@ -10,40 +10,18 @@ async function fetchPublishedAevVersion(){
  if(!Array.isArray(rows)||!rows.length)throw new Error('公開中のAevOmikujiバージョン情報が見つかりません');
  return rows[0];
 }
-let versionCheckComplete=false,versionCheckError='',publishedAevVersion='',publishedAevUpdate=null,versionCheckBusy=false,versionCheckPending=false,versionRealtimeClient=null,versionRealtimeChannel=null;
-async function checkPublishedAevVersion({silent=false}={}){
- if(versionCheckBusy){versionCheckPending=true;return;}
- versionCheckBusy=true;
- const wasComplete=versionCheckComplete,previousVersion=publishedAevVersion,hadError=!!versionCheckError;
+let versionCheckComplete=false,versionCheckError='',publishedAevVersion='',publishedAevUpdate=null;
+async function checkPublishedAevVersion(){
  try{
   publishedAevUpdate=await fetchPublishedAevVersion();
   publishedAevVersion=String(publishedAevUpdate.version||'');
   if(!/^\d+\.\d+(?:\.\d+)?$/.test(publishedAevVersion))throw new Error('公開バージョンの形式が正しくありません');
-  versionCheckError='';
- }catch(error){if(!silent||!wasComplete)versionCheckError=error.message||'バージョンを確認できません';console.warn('AevOmikuji version check failed:',error);}
- finally{
-  versionCheckComplete=true;versionCheckBusy=false;
-  if(!silent||!wasComplete||previousVersion!==publishedAevVersion||hadError!==!!versionCheckError)route();
-  if(versionCheckPending){versionCheckPending=false;queueMicrotask(()=>checkPublishedAevVersion({silent:true}));}
- }
-}
-function startAevVersionRealtime(){
- if(window.supabase?.createClient)try{
-  versionRealtimeClient=window.supabase.createClient('https://urlkupivhliwzdgdkygr.supabase.co',UPDATE_FEED_API_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
-  versionRealtimeChannel=versionRealtimeClient.channel('app-version-updates',{config:{private:false}});
-  versionRealtimeChannel.on('broadcast',{event:'version-changed'},message=>{
-   const update=message?.payload||message||{};
-   if(!update.app_id||update.app_id==='aevomikuji')checkPublishedAevVersion({silent:true});
-  }).subscribe(status=>{if(status==='SUBSCRIBED')checkPublishedAevVersion({silent:true});});
- }catch(error){console.warn('AevOmikuji version Realtime setup failed:',error);}
- window.addEventListener('online',()=>checkPublishedAevVersion({silent:true}));
- window.addEventListener('focus',()=>checkPublishedAevVersion({silent:true}));
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkPublishedAevVersion({silent:true});});
- window.setInterval(()=>checkPublishedAevVersion({silent:true}),300000);
+ }catch(error){versionCheckError=error.message||'バージョンを確認できません';}
+ finally{versionCheckComplete=true;route();}
 }
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
 // AevOmikujiはRAINBOW CLIMBERSと独立してバージョン管理する。
-const APP_VERSION='4.0.21',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
+const APP_VERSION='4.0.20',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
  const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');
@@ -725,8 +703,7 @@ function route(){
 window.addEventListener('hashchange',route);
 const themeToggle=$('#themeConsoleToggle');if(themeToggle)themeToggle.addEventListener('click',openThemeConsole);
 applyBrowserSettings();
-// 起動時の取得に加え、Supabase Realtimeで公開版の変更を即時検知する。
-startAevVersionRealtime();
+// 起動時にSupabaseのAevOmikuji公開バージョンを必ず取得する。
 checkPublishedAevVersion();
 
 const startupAdminSession=localStorage.getItem(ADMIN_SESSION_KEY)||'';

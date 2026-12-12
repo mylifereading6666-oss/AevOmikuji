@@ -1,6 +1,10 @@
 # AevOmikuji
 
-## Current release — v3.64
+## Current release — v3.65
+- 修正Supabase公開バージョンの正規表現検証。バージョン形式 `3.65` を正しく認識し、更新案内が初期状態のままになる問題を修正。
+- 更新情報の互換IDを `2026.12.12.8` に更新し、HTML/CSS/JavaScriptのキャッシュバスターを更新。
+
+## Previous release — v3.64
 - 更新案内・公開バージョン・互換情報をSupabaseの `aev_app_updates` から取得。ブラウザーのHTTPキャッシュを使わない `fetch(..., { cache: 'no-store' })` と再検証ヘッダーを使用。
 - AevOmikujiとRAINBOW CLIMBERSの公開バージョン・互換バージョンを同じSupabase更新フィードで照合。更新タイトル・説明もSupabaseの公開情報から表示。
 - 公開情報テーブルはRLSで公開行の読み取りだけを許可し、ブラウザーからの更新・削除権限は付与しない。

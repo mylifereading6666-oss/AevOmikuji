@@ -1,3 +1,10 @@
+> Latest release: **v4.0.13** (2026-12-12) — synchronized race completion behavior with RAINBOW CLIMBERS.
+
+## Current release — v4.0.13（2026-12-12）
+- RAINBOW CLIMBERSのBOTマッチ・オンライン対戦におけるレース終了・観戦・順位確定ルールを統一。
+- 全参加者がゴールまたは脱落するまで試合を継続し、全員終了後に最終順位を表示。
+- 共通バージョンをv4.0.13、互換IDを`2026.12.12.21`へ更新。
+
 # AevOmikuji
 
 > Latest release: **v4.0.12** (2026-12-12) — added direct links between both apps on compatibility notices.

@@ -13,7 +13,7 @@ async function fetchPublicAppUpdates(){
  return rows.filter(row=>row&&row.is_published===true);
 }
 const $=s=>document.querySelector(s),app=$('#app'),STORE='aevomikuji.v1',TEST_STORE='aevomikuji.test.v1',JST='Asia/Tokyo';
-const INTEGRATION_VERSION='2026.12.12.7';let integrationCheckComplete=false,integrationCompatible=false,integrationMessage='';let appVersionMismatch=false,latestAppVersion='',latestAppUpdate=null;
+const INTEGRATION_VERSION='2026.12.12.8';let integrationCheckComplete=false,integrationCompatible=false,integrationMessage='';let appVersionMismatch=false,latestAppVersion='',latestAppUpdate=null;
 async function checkGameCompatibility(){
  try{
   const updates=await fetchPublicAppUpdates();
@@ -22,14 +22,14 @@ async function checkGameCompatibility(){
   if(!own||!peer)throw new Error('Supabaseに公開中の更新情報がありません');
   latestAppUpdate=own;
   latestAppVersion=String(own.version||'');
-  if(!/^\d+\\.\d+\\.\d+$/.test(latestAppVersion))throw new Error('AevOmikujiの公開バージョン形式が正しくありません');
+  if(!/^\d+\.\d+\.\d+$/.test(latestAppVersion))throw new Error('AevOmikujiの公開バージョン形式が正しくありません');
   appVersionMismatch=latestAppVersion!==APP_VERSION;
   if(own.integration_version!==INTEGRATION_VERSION||peer.integration_version!==INTEGRATION_VERSION||own.required_app_id!==peer.app_id||own.required_version!==peer.version)throw new Error('AevOmikujiとRAINBOW CLIMBERSのSupabase互換情報が一致しません。');
   integrationCompatible=true;
  }catch(e){integrationCompatible=false;integrationMessage=e.message||'互換性を確認できません。';}
  finally{integrationCheckComplete=true;route();}
 }
-const APP_VERSION='3.64',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
+const APP_VERSION='3.65',UPDATE_KIND='更新案内',UPDATE_NOTE='Supabaseからキャッシュを使わず更新情報を取得';
 // メニュー操作は他の画面初期化に依存させず、先にイベント委譲で登録する。
 function setMenuOpen(open){
  const menuElement=$('#sideMenu'),backdropElement=$('#menuBackdrop'),toggleElement=$('#menuToggle');

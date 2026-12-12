@@ -1,6 +1,7 @@
 # AevOmikuji
 
-## Current release — v3.58
+## Current release — v3.59
+- README内の履歴保存説明と稼働中Edge Functionバージョンを現行実装へ同期。
 - 現行の利用者向けブラウザー設定（結果音・アニメーション軽減）を同期対象として確定。認証情報・管理者専用テスト設定・一時データはセキュリティ上の理由で同期しない仕様を明記。
 - ログアウト時にアカウント固有の表示設定を解除し、ゲスト／次の利用者へ設定が引き継がれないよう修正。
 - 履歴データの保存先をアカウント別に分離。ログイン時にゲスト履歴を一度だけアカウントへ統合。
@@ -62,7 +63,7 @@ Your Fortune. Your Chance. Your Miracle.
 ## Features
 - 運勢おみくじとギフト当たりくじを別ページで提供
 - 各くじは日本時間（JST）午前9時に抽選枠をリセット
-- 各くじの履歴を個別に端末内保存
+- ゲスト履歴は端末内保存、ログイン時はアカウントへ同期
 - 抽選日時を秒単位で記録
 - ブラウザ内Canvasで結果画像をランダム生成・保存・共有
 - 履歴のバックアップ・復元
@@ -102,7 +103,7 @@ Your Fortune. Your Chance. Your Miracle.
 
 #### おみくじ画面・履歴
 - 運勢おみくじとギフト当たりくじの画面を分離。
-- 結果履歴を種類別に端末内へ保存。抽選日時は秒単位で記録。
+- 結果履歴を種類別に管理し、ログイン時はクラウドへ同期。抽選日時は秒単位で記録。
 - ブラウザー内Canvasで結果画像を生成し、保存・共有できる。
 - 履歴のバックアップ書き出し・読み込みに対応。
 - ログイン利用者の利用回数情報と抽選履歴はアカウント側と連携。ゲスト利用時の状態は端末内で管理。
@@ -155,7 +156,7 @@ Your Fortune. Your Chance. Your Miracle.
 - 登録者数・オンライン人数を表示。プレゼンス更新APIを利用。
 
 #### Supabase・公開状態
-- 現行Edge Function：player-auth v57 ACTIVE、rainbow-climbers-api v17 ACTIVE、health-check v2 ACTIVE。
+- 現行Edge Function：player-auth v61 ACTIVE、rainbow-climbers-api v19 ACTIVE、health-check v2 ACTIVE。
 - player-authとゲームAPIは署名付き共通セッションを検証する。公開クライアントへservice_roleキーを配置しない。
 - アクセサリーカタログ・所持品・関連記録テーブルはservice_roleの参照権限を確認。キャラクター保存テーブルはservice_roleにCRUD権限を付与。
 - 対象テーブルについてanon／authenticatedの直接SELECT権限がないことを確認。
@@ -247,6 +248,8 @@ Your Fortune. Your Chance. Your Miracle.
 - 公開内容を変更するたびにバージョンとキャッシュ更新番号を更新します。
 
 ## Release history
+
+- **v3.59 — 仕様整合**：履歴保存説明と稼働中Edge Functionバージョンを更新。
 
 - **v3.58 — 仕様整理**：同期対象の利用者設定とセキュリティ上同期しない情報を明確化。
 

@@ -249,7 +249,7 @@ Deno.serve(async(req:Request)=>{
       const fields=["x","y","z","vy","progress"];
       const state:Record<string,unknown>={};
       for(const key of fields){const n=Number(s[key]);if(!Number.isFinite(n))return response({error:"invalid_state"},400,origin);state[key]=Math.max(-200,Math.min(200,n));}
-      state.grounded=Boolean(s.grounded);state.eliminated=Boolean(s.eliminated);state.finished=Boolean(s.finished);state.finished_at=typeof s.finished_at==="string"&&s.finished_at.length<40?s.finished_at:null;
+      state.grounded=Boolean(s.grounded);state.eliminated=Boolean(s.eliminated);state.finished=Boolean(s.finished);state.finished_at=typeof s.finished_at==="string"&&s.finished_at.length<40?s.finished_at:null;if(s.meteor&&typeof s.meteor==="object"){const m=s.meteor;state.meteor={id:Number(m.id)||0,x:Math.max(-10,Math.min(10,Number(m.x)||0)),z:Math.max(-10,Math.min(10,Number(m.z)||0)),level:Math.max(0,Math.min(40,Number(m.level)||0)),started_at:Number(m.started_at)||0,impact_at:Number(m.impact_at)||0};}
       if(Array.isArray(s.bots))state.bots=s.bots.slice(0,9).map((b:any)=>({
         x:Number.isFinite(Number(b.x))?Math.max(-200,Math.min(200,Number(b.x))):0,
         y:Number.isFinite(Number(b.y))?Math.max(-200,Math.min(200,Number(b.y))):0,

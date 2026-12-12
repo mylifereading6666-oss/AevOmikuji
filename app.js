@@ -427,7 +427,7 @@ function drawPage(t){
    try{await syncThemeState(session,themeActivePlayerId)}catch(e){errors.push('テーマ同期：'+e.message)}
    panel.classList.remove('draw-in-progress');panel.classList.add('draw-complete');
    const accessoryByKey=new Map(accessoryDrops.map(x=>[x.request_key,x]));
-   $('#resultPanel').innerHTML='<section class="notice"><h2>🎉 10連抽選結果</h2><p>使用回数券：'+Number(q.consumed_count||q.ticket_cost||10)+'枚</p><ol>'+results.map(r=>{const drop=accessoryByKey.get(r.id);return '<li><b>'+esc(r.result)+'</b> — '+esc(r.message)+(drop?'<p class="small">🎁 アクセサリー獲得：<b>'+esc(drop.display_name)+'</b>（'+esc(drop.rarity)+'）</p>':'')+'</li>'}).join('')+'</ol>'+(accessoryCollectionComplete?'<p class="small">アクセサリーは全種類所持済みです。</p>':'')+'<p><a class="btn subtle" href="#accessories">アクセサリーコレクションを見る</a></p></section>';
+   $('#resultPanel').innerHTML='<section class="notice"><h2>🎉 10連抽選結果</h2><p>使用回数券：'+Number(q.consumed_count||q.ticket_cost||10)+'枚</p><ol>'+results.map(r=>{const drop=accessoryByKey.get(r.id);return '<li><b>'+esc(r.result)+'</b> — '+esc(r.message)+(drop?'<p class="small">🎁 アクセサリー獲得：<b>'+esc(drop.display_name)+'</b>（'+esc(({normal:'ノーマル',rare:'レア',super_rare:'スーパーレア',epic:'エピック',legendary:'レジェンダリー'})[drop.rarity]||drop.rarity)+'）</p>':'')+'</li>'}).join('')+'</ol>'+(accessoryCollectionComplete?'<p class="small">アクセサリーは全種類所持済みです。</p>':'')+'<p><a class="btn subtle" href="#accessories">アクセサリーコレクションを見る</a></p></section>';
    $('#resultPanel').classList.add('show');status.textContent='10連抽選が完了しました。'+(errors.length?' 一部同期エラー：'+errors.join(' / '):'');
    if(!errors.length)localStorage.removeItem(pendingKey);
    await refreshQuota();

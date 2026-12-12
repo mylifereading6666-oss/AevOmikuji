@@ -1,8 +1,13 @@
 # AevOmikuji
 
-> Latest release: **v4.0.11** (2026-12-12) — added direct links between both apps on compatibility notices.
+> Latest release: **v4.0.12** (2026-12-12) — added direct links between both apps on compatibility notices.
 
-## Current release — v4.0.11（2026-12-12）
+## Current release — v4.0.12（2026-12-12）
+- RAINBOW CLIMBERSのBOT同士の物理衝突を無効化。スタート直後や狭い足場でBOT同士が押し合い、連鎖的に落下する問題を防止。
+- LAVA CLIMBのBOT初期配置を横方向に広げ、スタート時の密集を軽減。
+- 共通バージョンをv4.0.12、互換IDを`2026.12.12.20`へ更新。
+
+## Previous release — v4.0.11（2026-12-12）
 - 互換性・バージョン不一致の案内画面に、AevOmikujiとRAINBOW CLIMBERSを相互に開くボタンを追加。両方を更新した後、その画面から互換性を再確認できる。
 - 共通バージョンをv4.0.11、互換IDを`2026.12.12.19`へ更新。
 

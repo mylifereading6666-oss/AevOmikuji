@@ -223,7 +223,7 @@ Deno.serve(async(req:Request)=>{
         await db("rainbow_climbers_match_players?match_id=eq."+encodeURIComponent(matchId)+
           "&actor_key=eq."+encodeURIComponent(user.actorKey),{
           method:"PATCH",headers:{Prefer:"return=minimal"},
-          body:JSON.stringify({trophy_ids:trophyIds,custom_appearance:(await db("aev_omikuji_player_characters?select=appearance&player_id=eq."+encodeURIComponent(user.id)+"&is_selected=eq.true&limit=1"))?.[0]?.appearance||{}}),
+          body:JSON.stringify({trophy_ids:trophyIds,custom_appearance:user.id?(await db("aev_omikuji_player_characters?select=appearance&player_id=eq."+encodeURIComponent(user.id)+"&is_selected=eq.true&limit=1"))?.[0]?.appearance||{}:{}}),
         });
         const refreshed=await rpc("rainbow_climbers_match_payload",{p_match_id:matchId});
         const enriched=await withCharacterAppearances(refreshed,matchId);

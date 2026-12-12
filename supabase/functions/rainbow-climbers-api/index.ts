@@ -286,7 +286,8 @@ Deno.serve(async(req:Request)=>{
         z:Number.isFinite(Number(b.z))?Math.max(-200,Math.min(200,Number(b.z))):0,
         progress:Number.isFinite(Number(b.progress))?Math.max(0,Math.min(100,Number(b.progress))):0,
         fallen:Boolean(b.fallen),finished:Boolean(b.finished),finished_at:typeof b.finished_at==="string"&&b.finished_at.length<40?b.finished_at:null,ragdoll:b.ragdoll&&typeof b.ragdoll==="object"?{timer:Math.max(0,Math.min(2,Number(b.ragdoll.timer)||0)),rx:Math.max(-6,Math.min(6,Number(b.ragdoll.rx)||0)),rz:Math.max(-6,Math.min(6,Number(b.ragdoll.rz)||0))}:null,
-      }));
+        }));
+      }
       state.updated_at=new Date().toISOString();
       const rows=await db("rainbow_climbers_match_players?match_id=eq."+encodeURIComponent(matchId)+"&actor_key=eq."+encodeURIComponent(user.actorKey),{
         method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify({state,last_seen_at:new Date().toISOString()}),

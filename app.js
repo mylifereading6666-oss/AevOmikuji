@@ -53,7 +53,8 @@ privacy:['プライバシーポリシー','<h2>履歴・設定データ</h2><p>�
 disclaimer:['免責事項','<h2>娯楽コンテンツ</h2><p>運勢・メッセージは娯楽目的であり、将来の出来事、健康、金銭、進路等を予測・保証しません。</p><h2>抽選と確率</h2><p>大当たり確率は、100万分の1の独立試行を1,000万回すべて成功させる方式で判定します（理論上10の−60,000,000乗）。通常の当たりは0.5%です。通常モードで大当たりした場合は、当選した日（日本時間）の23:59までに結果画像を指定のオープンチャット（オプチャ）で提示してください。ギフト交換は当選日当日限りで、翌日以降は交換できません。</p><h2>データ</h2><p>端末やブラウザの障害、データ消去等による履歴消失を完全には防げません。重要な履歴は利用者自身でバックアップしてください。</p>'],
 legal:['禁止事項・法的対応','<h2>禁止事項</h2><ul><li>許可なく改変・再配布し、公式配布物と誤認させる行為。</li><li>著作権・ライセンス・出典表示の削除や偽装。</li><li>不正アクセス、妨害、脆弱性の悪用。</li><li>詐欺、誤認を誘う景品表示、第三者の権利侵害。</li></ul><h2>違反時の対応</h2><p>違反が確認された場合、運営者は状況に応じて公開停止要請、プラットフォームへの報告、証拠保全、専門家への相談、関係機関への通報その他適用法令に基づく対応を検討します。</p><div class="notice">すべての違反に一律の法的措置を断定するものではありません。対応は行為・証拠・適用法令に基づき個別判断します。本ページは法的助言ではありません。</div>'],
 license:['著作権・ライセンス','<h2>権利表記</h2><p>© 2026 Aev0rnJP. AevOmikujiの名称、ロゴ、文章、デザインおよび独自制作物は、別途明記がない限りAev0rnJPに帰属します。</p><h2>利用許諾</h2><p>明示的なライセンスが付与されていない素材について、無断転載・再配布・商用利用・改変公開を許諾しません。利用許諾を希望する場合は権利者へ事前に確認してください。</p><h2>第三者素材</h2><p>外部フォント等は各権利者のライセンスに従います。</p>']};
-function read(){try{let d=JSON.parse(localStorage.getItem(STORE));return d&&Array.isArray(d.fortune)&&Array.isArray(d.lucky)?d:{fortune:[],lucky:[]}}catch(e){return{fortune:[],lucky:[]}}}
+function historyStorageKey(){const token=localStorage.getItem(AUTH_SESSION_KEY)||'',id=localStorage.getItem(THEME_ACTIVE_USER_KEY)||'';return token&&id?'aev_account_'+id+'_aevomikuji_history.v1':STORE}
+function read(){try{if(localStorage.getItem(AUTH_SESSION_KEY)&&!localStorage.getItem(THEME_ACTIVE_USER_KEY))return{fortune:[],lucky:[]};let d=JSON.parse(localStorage.getItem(historyStorageKey()));return d&&Array.isArray(d.fortune)&&Array.isArray(d.lucky)?d:{fortune:[],lucky:[]}}catch(e){return{fortune:[],lucky:[]}}}
 const BROWSER_SETTINGS_KEY='aevomikuji.browser-settings.v1';
 let playerCloudSyncQueue=Promise.resolve();
 function readBrowserSettings(){try{const v=JSON.parse(localStorage.getItem(BROWSER_SETTINGS_KEY)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return{}}}
@@ -62,12 +63,15 @@ function applyBrowserSettings(){const reduced=!!readBrowserSettings().reduced_mo
 function mergeCloudHistory(localRows,remoteRows){const map=new Map();for(const row of [...(Array.isArray(remoteRows)?remoteRows:[]),...(Array.isArray(localRows)?localRows:[])])if(row&&typeof row.id==='string')map.set(row.id,row);return [...map.values()].sort((a,b)=>String(b.iso||'').localeCompare(String(a.iso||''))).slice(0,500)}
 async function syncPlayerCloudData(token){
  if(!token)return false;
- const remote=await authRequest({action:'player-cloud-load'},token),local=read(),data=remote.data||{};
- const merged={fortune:mergeCloudHistory(local.fortune,data.history_fortune),lucky:mergeCloudHistory(local.lucky,data.history_lucky)};
+ let accountId=localStorage.getItem(THEME_ACTIVE_USER_KEY)||'';
+ if(!accountId){const session=await authRequest({action:'session'},token);accountId=session.player?.id||'';if(!accountId)throw new Error('player_id_missing');localStorage.setItem(THEME_ACTIVE_USER_KEY,accountId);}
+ const remote=await authRequest({action:'player-cloud-load'},token),local=read(),guest=(()=>{try{return JSON.parse(localStorage.getItem(STORE)||'{}')}catch{return{}}})(),data=remote.data||{};
+ const merged={fortune:mergeCloudHistory(mergeCloudHistory(local.fortune,data.history_fortune),guest.fortune),lucky:mergeCloudHistory(mergeCloudHistory(local.lucky,data.history_lucky),guest.lucky)};
  const settings={...(data.browser_settings||{}),...readBrowserSettings()};
  const saved=await authRequest({action:'player-cloud-sync',fortune:merged.fortune,lucky:merged.lucky,browser_settings:settings},token);
  const confirmed=saved.data||{};
- localStorage.setItem(STORE,JSON.stringify({fortune:Array.isArray(confirmed.history_fortune)?confirmed.history_fortune:merged.fortune,lucky:Array.isArray(confirmed.history_lucky)?confirmed.history_lucky:merged.lucky}));
+ localStorage.setItem(historyStorageKey(),JSON.stringify({fortune:Array.isArray(confirmed.history_fortune)?confirmed.history_fortune:merged.fortune,lucky:Array.isArray(confirmed.history_lucky)?confirmed.history_lucky:merged.lucky}));
+ localStorage.setItem(STORE,JSON.stringify({fortune:[],lucky:[]}));
  localStorage.setItem(BROWSER_SETTINGS_KEY,JSON.stringify(confirmed.browser_settings||settings));
  return true;
 }
@@ -77,7 +81,7 @@ function queuePlayerCloudSync(d){
  const snapshot={fortune:[...(d.fortune||[])],lucky:[...(d.lucky||[])]},settings=readBrowserSettings();
  playerCloudSyncQueue=playerCloudSyncQueue.catch(()=>{}).then(()=>authRequest({action:'player-cloud-sync',fortune:snapshot.fortune,lucky:snapshot.lucky,browser_settings:settings},token)).catch(error=>console.warn('クラウド履歴同期に失敗しました',error));
 }
-function write(d){localStorage.setItem(STORE,JSON.stringify(d));queuePlayerCloudSync(d)}
+function write(d){localStorage.setItem(historyStorageKey(),JSON.stringify(d));queuePlayerCloudSync(d)}
 function testSettings(){const defaults={enabled:false,unit:'ratio',fortune:{'大吉':'0.166667','中吉':'0.166667','小吉':'0.166667','吉':'0.166667','末吉':'0.166666','凶':'0.166666'},lucky:{'ハズレ':'0.995','当たり':'0.005','大当たり':'1e-60000000'},theme:{'通常テーマ':'0.001','Golden':'1e-7','レインボー':'0.00004761904761904762'}};try{const v=JSON.parse(localStorage.getItem(TEST_STORE)||'{}');const old=v.unit!=='ratio';const convert=(x,exists)=>old&&exists&&!String(x).trim().endsWith('%')?String(x)+'%':x;return{enabled:!!v.enabled&&sessionStorage.getItem('aevomikuji.admin.test-access.v1')==='1'&&!!localStorage.getItem(ADMIN_SESSION_KEY),unit:'ratio',fortune:Object.fromEntries(Object.entries({...defaults.fortune,...(v.fortune||{})}).map(([k,x])=>[k,convert(x,Object.prototype.hasOwnProperty.call(v.fortune||{},k))])),lucky:Object.fromEntries(Object.entries({...defaults.lucky,...(v.lucky||{})}).map(([k,x])=>[k,convert(x,Object.prototype.hasOwnProperty.call(v.lucky||{},k))])),theme:Object.fromEntries(Object.entries({...defaults.theme,...(v.theme||{})}).map(([k,x])=>[k,convert(x,Object.prototype.hasOwnProperty.call(v.theme||{},k))]))}}catch(e){return defaults}}function saveTestSettings(v){v.unit='ratio';localStorage.setItem(TEST_STORE,JSON.stringify(v))}
 function parts(now){return Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:JST,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(now).map(x=>[x.type,x.value]))}
 function windowKey(now){let p=parts(now),d=new Date(Date.UTC(+p.year,+p.month-1,+p.day));if(+p.hour<9)d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10)}

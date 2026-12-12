@@ -24,9 +24,28 @@ jobs:
         uses: actions/configure-pages@v5
       - name: Verify JavaScript syntax
         run: node --check app.js
-      - name: Verify release metadata
+      - name: Verify release metadata and backend source
         run: |
-          node --input-type=module -e 'import fs from "node:fs"; const app=fs.readFileSync("app.js","utf8"); const meta=JSON.parse(fs.readFileSync("integration.json","utf8")); const version=app.match(/APP_VERSION=\x27([^\x27]+)\x27/)?.[1]; if(!version || meta.app_version!==version || !meta.integration_version) throw new Error("Release metadata mismatch"); console.log(`AevOmikuji release checks passed: v${version}`);'
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const app = fs.readFileSync("app.js", "utf8");
+          const meta = JSON.parse(fs.readFileSync("integration.json", "utf8"));
+          const playerAuth = fs.readFileSync("supabase/functions/player-auth/index.ts", "utf8");
+          const gameApi = fs.readFileSync("supabase/functions/rainbow-climbers-api/index.ts", "utf8");
+          const config = fs.readFileSync("supabase/config.toml", "utf8");
+          const version = app.match(/APP_VERSION='([^']+)'/)?.[1];
+          if (!version || meta.app_version !== version || !meta.integration_version) throw new Error("Release metadata mismatch");
+          for (const marker of ["character-save", "accessory-inventory", "quest-record-draw", "admin-quest-create"]) {
+            if (!playerAuth.includes(marker)) throw new Error("Missing player-auth feature: " + marker);
+          }
+          for (const marker of ["matchmaking-resume", "state-update", "state-poll", "last_seen_at"]) {
+            if (!gameApi.includes(marker)) throw new Error("Missing multiplayer API feature: " + marker);
+          }
+          if (!config.includes("[functions.rainbow-climbers-api]") || !/\[functions\.rainbow-climbers-api\][\s\S]*?verify_jwt = false/.test(config)) {
+            throw new Error("Multiplayer Edge Function JWT configuration mismatch");
+          }
+          console.log("AevOmikuji release and backend-source checks passed: v" + version);
+          NODE
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
